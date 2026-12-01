@@ -23,13 +23,17 @@ export function proxifyArrayElements<T extends any[]>(
     shift() {
       return proxify(elements.shift() as any, mod);
     },
-    splice(start: number, ...rest: [number?, ...any[]]) {
+    splice(...args: [start?: number, deleteCount?: number, ...items: any[]]) {
+      if (args.length === 0) {
+        return [];
+      }
+      const [start, ...rest] = args;
       // `deleteCount` is only defaulted to 0 when it is passed explicitly;
       // omitting it removes every element from `start` onwards.
       const deleted = rest.length === 0
-        ? elements.splice(start)
+        ? elements.splice(start as number)
         : elements.splice(
-            start,
+            start as number,
             rest[0] as number,
             ...rest.slice(1).map(n => literalToAst(n)),
           );

@@ -119,6 +119,26 @@ describe("array", () => {
     expect(await generate(mod)).toMatchInlineSnapshot(`"export default [1];"`);
   });
 
+  it("splice with no arguments leaves elements intact", async () => {
+    const mod = parseModule<{ default: number[] }>(`export default [1, 2]`);
+
+    const deleted = (
+      mod.exports.default.splice as (start?: number) => number[]
+    )();
+
+    expect(deleted).toEqual([]);
+    expect([...mod.exports.default]).toEqual([1, 2]);
+    expect(await generate(mod)).toMatchInlineSnapshot(`"export default [1, 2];"`);
+
+    const deletedFromUndefined = (
+      mod.exports.default.splice as (start?: number) => number[]
+    )(undefined);
+
+    expect(deletedFromUndefined).toEqual([1, 2]);
+    expect([...mod.exports.default]).toEqual([]);
+    expect(await generate(mod)).toMatchInlineSnapshot(`"export default [];"`);
+  });
+
   it("supports iterating sparse arrays", () => {
     const mod = parseModule<{ default: Array<number | undefined> }>(
       `export default [1, , 3]`,
