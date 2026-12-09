@@ -67,6 +67,42 @@ describe("exports", () => {
 
     expect(await generate(mod)).toMatchInlineSnapshot("\"\"");
   });
+  it("reads each variable in a shared export declaration", () => {
+    const mod = parseModule("export const a = 1, b = 2");
+
+    expect(Object.keys(mod.exports)).toEqual(["a", "b"]);
+    expect(mod.exports.a).toBe(1);
+    expect(mod.exports.b).toBe(2);
+  });
+
+  it("updates a later variable in a shared export declaration", async () => {
+    const mod = parseModule("export const a = 1, b = 2");
+
+    mod.exports.b = 3;
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "export const a = 1,
+        b = 3;"
+    `);
+  });
+
+  it.each([
+    ["a", "b", 2],
+    ["b", "a", 1],
+  ] as const)("deletes %s from a shared export declaration", async (key, remaining, value) => {
+    const mod = parseModule("export const a = 1, b = 2");
+
+    delete mod.exports[key];
+
+    expect(Object.keys(mod.exports)).toEqual([remaining]);
+    expect(await generate(mod)).toBe(`export const ${remaining} = ${value};`);
+
+    delete mod.exports[remaining];
+
+    expect(Object.keys(mod.exports)).toEqual([]);
+    expect(await generate(mod)).toBe("");
+  });
+
   it("export function", async () => {
     let mod = parseModule(
       `export function greet(name: string) { return "Hello " + name; }`,
