@@ -620,8 +620,10 @@ function genericPrintNoParens(path: any, options: any, print: any) {
       parts.push(
         path.call(print, "source"),
         maybePrintImportAssertions(path, options, print),
-        ";",
       );
+      if (options.useSemi) {
+        parts.push(";");
+      }
 
       return concat(parts);
     }
@@ -2834,6 +2836,16 @@ function printStatementSequence(path: any, options: any, print: any) {
       }
     } else {
       trailingSpace = "";
+    }
+
+    // Original same-line imports may lose their separator when reprinted.
+    if (
+      !options.useSemi &&
+      !prevTrailingSpace &&
+      !leadingSpace &&
+      filtered[i - 1]?.node?.type === "ImportDeclaration"
+    ) {
+      leadingSpace = "\n";
     }
 
     parts.push(maxSpace(prevTrailingSpace, leadingSpace), printed);
