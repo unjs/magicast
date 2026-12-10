@@ -156,4 +156,12 @@ foo: []
     expect(item.from).toBe("b");
     expect(mod.imports.foo.from).toBe("b");
   });
+
+  it("preserves the original import formatting when moving its source", () => {
+    const mod = parseModule(`import { foo } from "a"`);
+
+    mod.imports.foo.from = "b";
+
+    expect(mod.generate().code).not.toContain("from \"b\";");
+  });
 });

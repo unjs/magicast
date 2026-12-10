@@ -72,20 +72,24 @@ export function createImportProxy(
           return;
         }
 
-        node.specifiers = node.specifiers.filter(s => s !== specifier);
-        if (node.specifiers.length === 0) {
-          root.body = root.body.filter(s => s !== node);
-        }
-
         const declaration = root.body.find(
           i => i.type === "ImportDeclaration" && i.source.value === value,
         ) as ImportDeclaration | undefined;
         if (declaration) {
+          node.specifiers = node.specifiers.filter(s => s !== specifier);
+          if (node.specifiers.length === 0) {
+            root.body = root.body.filter(s => s !== node);
+          }
           // TODO: insert after the last import maybe?
           declaration.specifiers.push(specifier as any);
           node = declaration;
         }
+        else if (node.specifiers.length === 1) {
+          // Keep the original declaration so recast can preserve its formatting.
+          node.source.value = value;
+        }
         else {
+          node.specifiers = node.specifiers.filter(s => s !== specifier);
           const newDeclaration = b.importDeclaration(
             [specifier as any],
             b.stringLiteral(value),
