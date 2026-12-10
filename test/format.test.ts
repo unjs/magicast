@@ -85,6 +85,18 @@ describe("format", () => {
     );
   });
 
+  it("respects useSemi when printing generated imports", () => {
+    const mod = parseModule("export default {}\n");
+    mod.imports.$append({ from: "foo", imported: "foo" });
+
+    const code = generateCode(mod, { format: { useSemi: false } }).code;
+    expect(code).toContain("import { foo } from \"foo\"");
+    expect(code).not.toContain("import { foo } from \"foo\";");
+    expect(
+      generateCode(mod, { format: { useSemi: true } }).code,
+    ).toContain("import { foo } from \"foo\";");
+  });
+
   it("respects an explicit objectCurlySpacing override", () => {
     const mod = parseModule("import { defineConfig } from 'vite'\n");
     mod.imports.$add({ from: "vite-plugin-pwa", imported: "VitePWA" });

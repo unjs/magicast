@@ -6,6 +6,12 @@ import { getLineTerminator } from "./util";
  */
 export interface Options extends DeprecatedOptions {
   /**
+   * Whether to terminate generated import declarations with semicolons.
+   * @default true
+   */
+  useSemi?: boolean;
+
+  /**
    * If you want to use a different branch of esprima, or any other module
    * that supports a .parse function, pass that module object to
    * recast.parse as options.parser (legacy synonym: options.esprima).
@@ -165,6 +171,7 @@ interface DeprecatedOptions {
 }
 
 const defaults: Options = {
+  useSemi: true,
   tabWidth: 4,
   useTabs: false,
   reuseWhitespace: true,
@@ -199,6 +206,7 @@ export function normalize(opts?: Options): NormalizedOptions {
   }
 
   return {
+    useSemi: get("useSemi") !== false,
     tabWidth: +get("tabWidth"),
     useTabs: !!get("useTabs"),
     reuseWhitespace: !!get("reuseWhitespace"),

@@ -620,8 +620,10 @@ function genericPrintNoParens(path: any, options: any, print: any) {
       parts.push(
         path.call(print, "source"),
         maybePrintImportAssertions(path, options, print),
-        ";",
       );
+      if (options.useSemi) {
+        parts.push(";");
+      }
 
       return concat(parts);
     }
