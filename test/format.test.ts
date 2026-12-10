@@ -97,6 +97,18 @@ describe("format", () => {
     ).toContain("import { foo } from \"foo\";");
   });
 
+  it("separates a regenerated import from an originally same-line statement", () => {
+    const mod = parseModule("import { a } from 'x'; export default {}\n");
+    mod.imports.$append({ from: "x", imported: "b" });
+    mod.exports.extra = true;
+
+    const code = generateCode(mod, { format: { useSemi: false } }).code;
+    expect(code).toMatch(/from ['"]x['"]\r?\nexport default/);
+    const reparsed = parseModule(code);
+    expect(reparsed.imports.b.from).toBe("x");
+    expect(reparsed.exports.extra).toBe(true);
+  });
+
   it("respects an explicit objectCurlySpacing override", () => {
     const mod = parseModule("import { defineConfig } from 'vite'\n");
     mod.imports.$add({ from: "vite-plugin-pwa", imported: "VitePWA" });

@@ -2838,6 +2838,16 @@ function printStatementSequence(path: any, options: any, print: any) {
       trailingSpace = "";
     }
 
+    // Original same-line imports may lose their separator when reprinted.
+    if (
+      !options.useSemi &&
+      !prevTrailingSpace &&
+      !leadingSpace &&
+      filtered[i - 1]?.node?.type === "ImportDeclaration"
+    ) {
+      leadingSpace = "\n";
+    }
+
     parts.push(maxSpace(prevTrailingSpace, leadingSpace), printed);
 
     if (notLast) {
