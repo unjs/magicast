@@ -182,7 +182,9 @@ export default {
       });"
     `);
 
-    const obj2 = { kebabCaseParent: { kebabCaseChild: 1 } };
+    const obj2 = {
+      kebabCaseParent: { kebabCaseChild: 1 },
+    };
 
     deepMergeObject(config, obj2);
 
@@ -228,7 +230,9 @@ export default {
       });"
     `);
 
-    const obj2 = { "kebab-case-parent": { "kebab-case-child": 1 } };
+    const obj2 = {
+      "kebab-case-parent": { "kebab-case-child": 1 },
+    };
 
     deepMergeObject(config, obj2);
 
@@ -276,10 +280,18 @@ export default {
     const mod = parseModule(`export default {}`);
 
     deepMergeObject(mod.exports.default, {
-      server: { proxy: { "/api": { target: "http://localhost:3000" } } },
+      server: {
+        proxy: {
+          "/api": { target: "http://localhost:3000" },
+        },
+      },
     });
     deepMergeObject(mod.exports.default, {
-      server: { proxy: { "/api": { changeOrigin: true } } },
+      server: {
+        proxy: {
+          "/api": { changeOrigin: true },
+        },
+      },
     });
 
     expect(await generate(mod)).toMatchInlineSnapshot(`

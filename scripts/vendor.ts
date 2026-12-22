@@ -154,4 +154,7 @@ async function filterLines(
   }
 }
 
-await Promise.all([cloneRecast(), cloneAstTypes()]);
+await Promise.all([
+  cloneRecast(),
+  cloneAstTypes(),
+]);

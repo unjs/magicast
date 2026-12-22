@@ -87,7 +87,9 @@ export function literalToAst(value: any, seen = new Set()): ASTNode {
       Object.entries(value).map(([key, value]) => {
         return b.property(
           "init",
-          isValidPropName(key) ? b.identifier(key) : b.stringLiteral(key),
+          isValidPropName(key)
+            ? b.identifier(key)
+            : b.stringLiteral(key),
           literalToAst(value, seen) as any,
         ) as any;
       }),

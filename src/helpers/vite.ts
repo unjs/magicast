@@ -76,7 +76,9 @@ export function findVitePluginCall(
   plugin: UpdateVitePluginConfigOptions | string,
 ): ProxifiedFunctionCall | undefined {
   const _plugin
-    = typeof plugin === "string" ? { from: plugin, imported: "default" } : plugin;
+    = typeof plugin === "string"
+      ? { from: plugin, imported: "default" }
+      : plugin;
 
   const config = getDefaultExportOptions(magicast);
 

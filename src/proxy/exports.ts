@@ -9,7 +9,9 @@ const b = recast.types.builders;
 export function createExportsProxy(root: Program, mod: ProxifiedModule) {
   const findExport = (key: string) => {
     const type
-      = key === "default" ? "ExportDefaultDeclaration" : "ExportNamedDeclaration";
+      = key === "default"
+        ? "ExportDefaultDeclaration"
+        : "ExportNamedDeclaration";
 
     for (const n of root.body) {
       if (n.type === type) {
@@ -51,7 +53,9 @@ export function createExportsProxy(root: Program, mod: ProxifiedModule) {
 
   const updateOrAddExport = (key: string, value: any) => {
     const type
-      = key === "default" ? "ExportDefaultDeclaration" : "ExportNamedDeclaration";
+      = key === "default"
+        ? "ExportDefaultDeclaration"
+        : "ExportNamedDeclaration";
 
     const node = literalToAst(value) as any;
     for (const n of root.body) {
@@ -125,11 +129,15 @@ export function createExportsProxy(root: Program, mod: ProxifiedModule) {
             if (i.type === "ExportNamedDeclaration" && i.declaration) {
               if (i.declaration.type === "VariableDeclaration") {
                 return i.declaration.declarations.map(d =>
-                  "name" in d.id ? d.id.name : "",
+                  "name" in d.id
+                    ? d.id.name
+                    : "",
                 );
               }
               if (i.declaration.type === "FunctionDeclaration") {
-                return i.declaration.id ? [i.declaration.id.name] : [];
+                return i.declaration.id
+                  ? [i.declaration.id.name]
+                  : [];
               }
             }
             return [];

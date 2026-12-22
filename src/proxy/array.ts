@@ -222,7 +222,10 @@ export function proxifyArrayElements<T extends any[]>(
       return Reflect.deleteProperty(target, key);
     },
     ownKeys() {
-      return ["length", ...elements.map((_, i) => i.toString())];
+      return [
+        "length",
+        ...elements.map((_, i) => i.toString()),
+      ];
     },
     getOwnPropertyDescriptor(target, key) {
       if (key in utils) {
