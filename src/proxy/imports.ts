@@ -109,17 +109,23 @@ export function createImportProxy(
         }
 
         const importKind = node.importKind ?? "value";
-        node.specifiers = node.specifiers.filter(s => s !== specifier);
-        if (node.specifiers.length === 0) {
-          root.body = root.body.filter(s => s !== node);
-        }
-
         const declaration = root.body.find(
           i =>
             i.type === "ImportDeclaration"
             && i.source.value === value
             && canMergeSpecifier(i, specifier, importKind),
         ) as ImportDeclaration | undefined;
+        if (!declaration && node.specifiers.length === 1) {
+          // Keep the original declaration so recast can preserve its formatting.
+          node.source.value = value;
+          return;
+        }
+
+        node.specifiers = node.specifiers.filter(s => s !== specifier);
+        if (node.specifiers.length === 0) {
+          root.body = root.body.filter(s => s !== node);
+        }
+
         if (declaration) {
           // TODO: insert after the last import maybe?
           declaration.specifiers.push(specifier as any);

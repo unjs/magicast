@@ -157,6 +157,18 @@ foo: []
     expect(mod.imports.foo.from).toBe("b");
   });
 
+  it("preserves the original import formatting when moving its source", () => {
+    const mod = parseModule(`import { foo } from "a"`);
+
+    mod.imports.foo.from = "b";
+
+    expect(mod.generate().code).toBe(`import { foo } from "b"`);
+
+    const withSemi = parseModule(`import { foo } from 'a';`);
+    withSemi.imports.foo.from = "b";
+    expect(withSemi.generate().code).toBe(`import { foo } from 'b';`);
+  });
+
   it("does not merge a named import into a namespace import", async () => {
     const mod = parseModule(`import * as path from "path"`);
 
@@ -227,8 +239,8 @@ import { join } from "pathe"`);
     mod.imports.join.from = "path";
 
     expect(await generate(mod)).toMatchInlineSnapshot(`
-      "import { join } from "path";
-      import * as path from "path";"
+      "import * as path from "path";
+      import { join } from "path";"
     `);
   });
 });

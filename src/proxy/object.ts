@@ -27,7 +27,8 @@ export function proxifyObject<T extends object>(
       || propType === "ObjectMethod"
     ) {
       const propKey = (prop as any).key;
-      if (propKey.type === "Identifier") {
+      // `[key]` reads the variable `key` at runtime, so its name is not the property name
+      if (propKey.type === "Identifier" && !(prop as any).computed) {
         return propKey.name;
       }
       if (
@@ -82,6 +83,11 @@ export function proxifyObject<T extends object>(
     if (prop) {
       const propType = (prop as any).type;
       if (propType === "Property" || propType === "ObjectProperty") {
+        // A shorthand `{ foo }` shares one source span between key and
+        // value; replacing only the value would print it in place of the key.
+        if ((prop as any).shorthand) {
+          (prop as any).shorthand = false;
+        }
         (prop as any).value = value;
       }
       else if (prop.type === "ObjectMethod") {
@@ -122,7 +128,7 @@ export function proxifyObject<T extends object>(
       toJSON() {
         return node.properties.reduce((acc, prop) => {
           const propName = getPropName(prop);
-          if (propName) {
+          if (propName !== undefined) {
             const propType = (prop as any).type;
             if (propType === "Property" || propType === "ObjectProperty") {
               acc[propName] = proxify((prop as any).value, mod);
@@ -172,7 +178,7 @@ export function proxifyObject<T extends object>(
       ownKeys() {
         return node.properties
           .map(p => getPropName(p))
-          .filter(Boolean) as string[];
+          .filter(name => name !== undefined) as string[];
       },
       getOwnPropertyDescriptor(target, key) {
         if (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseModule } from "../src";
+import { generateCode, parseModule } from "../src";
 import { deepMergeObject } from "../src/helpers/deep-merge";
 import { generate } from "./_utils";
 
@@ -247,6 +247,55 @@ export default {
       });"
     `);
   });
+
+  it("reads back quoted keys of an assigned object", async () => {
+    const mod = parseModule(`export default {}`);
+
+    mod.exports.default.alias = { "@": "./src" };
+    const alias = mod.exports.default.alias;
+
+    expect(alias["@"]).toBe("./src");
+    expect(Object.keys(alias)).toEqual(["@"]);
+    expect("@" in alias).toBe(true);
+
+    alias["@"] = "./app";
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "export default {
+        alias: {
+          "@": "./app",
+        },
+      };"
+    `);
+
+    delete alias["@"];
+    expect(Object.keys(alias)).toEqual([]);
+  });
+
+  it("deep merges into quoted keys added by a previous merge", async () => {
+    const mod = parseModule(`export default {}`);
+
+    deepMergeObject(mod.exports.default, {
+      server: { proxy: { "/api": { target: "http://localhost:3000" } } },
+    });
+    deepMergeObject(mod.exports.default, {
+      server: { proxy: { "/api": { changeOrigin: true } } },
+    });
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "export default {
+        server: {
+          proxy: {
+            "/api": {
+              target: "http://localhost:3000",
+              changeOrigin: true,
+            },
+          },
+        },
+      };"
+    `);
+  });
+
   it("binary expressions inside functions and arrow functions inside object array", async () => {
     const mod = parseModule(`
         export default {
@@ -302,6 +351,19 @@ export default {
     );
   });
 
+  it("object property with null literal", () => {
+    const mod = parseModule(
+      `export default { proxy: null, port: 3000, list: [null, 1] }`,
+    );
+    const config = mod.exports.default;
+
+    expect(config.proxy).toBeNull();
+    expect("proxy" in config).toBe(true);
+    expect(config.missing).toBeUndefined();
+    expect(config.list[0]).toBeNull();
+    expect({ ...config.list }).toEqual({ 0: null, 1: 1 });
+  });
+
   it("proxified array should be an array", async () => {
     const mod = parseModule(`export default { myArray: [1, "a"] }`);
 
@@ -340,6 +402,16 @@ export default {
     expect("c" in proxy).toBe(false);
   });
 
+  it("expands a shorthand property when its value is replaced", () => {
+    const mod = parseModule(`export default defineConfig({ modules, ssr: true })`);
+
+    mod.exports.default.$args[0].modules = ["@nuxt/ui"];
+
+    expect(generateCode(mod).code).toBe(
+      `export default defineConfig({ modules: ["@nuxt/ui"], ssr: true })`,
+    );
+  });
+
   it("preserves inner comment when adding a property to an empty object", async () => {
     const mod = parseModule(
       `
@@ -371,5 +443,50 @@ export default {
     mod.exports.default.foo = 1;
 
     expect(await generate(mod)).toContain("// inner comment");
+  });
+
+  it("keeps empty-string keys", async () => {
+    const mod = parseModule(`export default { "": 1, regular: 2, nested: { "": 3 } }`);
+    const proxy = mod.exports.default;
+
+    expect(proxy[""]).toBe(1);
+    expect(Object.keys(proxy)).toEqual(["", "regular", "nested"]);
+    expect("" in proxy).toBe(true);
+    expect(Object.getOwnPropertyDescriptor(proxy, "")?.enumerable).toBe(true);
+    expect(JSON.stringify(proxy)).toBe(`{"":1,"regular":2,"nested":{"":3}}`);
+    expect({ ...proxy.nested }).toEqual({ "": 3 });
+
+    proxy[""] = 4;
+    expect(await generate(mod)).toMatchInlineSnapshot(`"export default { "": 4, regular: 2, nested: { "": 3 } };"`);
+
+    delete proxy[""];
+    expect("" in proxy).toBe(false);
+    expect(Object.keys(proxy)).toEqual(["regular", "nested"]);
+  });
+
+  it("does not treat computed identifier keys as static keys", async () => {
+    const mod = parseModule(
+      `
+const key = "other";
+export default {
+  [key]: 1,
+  key: 2,
+}
+    `.trim(),
+    );
+    const proxy = mod.exports.default;
+
+    expect(proxy.key).toBe(2);
+    expect(Object.keys(proxy)).toEqual(["key"]);
+
+    proxy.key = 3;
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "const key = "other";
+      export default {
+        [key]: 1,
+        key: 3,
+      };"
+    `);
   });
 });
