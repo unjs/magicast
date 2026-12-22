@@ -100,6 +100,13 @@ export type ProxifiedAwaitExpression = ProxyBase & {
   $argument: Proxified;
 };
 
+export type ProxifiedConditionalExpression = ProxyBase & {
+  $type: "conditional-expression";
+  $test: Proxified;
+  $consequent: Proxified;
+  $alternate: Proxified;
+};
+
 export type ProxifiedBlockStatement = ProxyBase & {
   $type: "blockStatement";
   $body: ProxifiedArray;
@@ -175,6 +182,7 @@ export type ProxifiedValue
     | ProxifiedFunctionExpression
     | ProxifiedBinaryExpression
     | ProxifiedAwaitExpression
+    | ProxifiedConditionalExpression
     | ProxifiedBlockStatement;
 
 export type ProxyType = ProxifiedValue["$type"];

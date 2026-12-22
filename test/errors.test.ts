@@ -3,27 +3,25 @@ import { describe, expect, it } from "vitest";
 import { generate } from "./_utils";
 
 describe("errors", () => {
-  it("ternary", () => {
+  it("unary expression", () => {
     const mod = parseModule(
       `
 export default {
-  a: 1 + 1 === 2
-    ? 1
-    : 2
+  a: !
+    foo
 }
     `.trim(),
     );
 
     expect(() => mod.exports.default.a).toThrowErrorMatchingInlineSnapshot(
       `
-      [MagicastError: Casting "ConditionalExpression" is not supported
+      [MagicastError: Casting "UnaryExpression" is not supported
 
         1 | export default {
-        2 |   a: 1 + 1 === 2
+        2 |   a: !
                  ^
-        3 |     ? 1
-        4 |     : 2
-        5 | }
+        3 |     foo
+        4 | }
       ]
     `,
     );
@@ -71,20 +69,20 @@ export default {
   it("parseExpression", () => {
     // \u0020 is used to prevent IDEs from removing the trailing space
 
-    expect(() => parseExpression<any>("foo ? {} : []"))
+    expect(() => parseExpression<any>("!foo"))
       .toThrowErrorMatchingInlineSnapshot(`
-        [MagicastError: Casting "ConditionalExpression" is not supported
+        [MagicastError: Casting "UnaryExpression" is not supported
 
-          1 |  foo ? {} : []\u0020
+          1 |  !foo\u0020
                ^
         ]
       `);
 
-    const exp = parseExpression<any>("{ a: foo ? {} : [] }");
+    const exp = parseExpression<any>("{ a: !foo }");
     expect(() => exp.a).toThrowErrorMatchingInlineSnapshot(`
-      [MagicastError: Casting "ConditionalExpression" is not supported
+      [MagicastError: Casting "UnaryExpression" is not supported
 
-        1 |  { a: foo ? {} : [] }\u0020
+        1 |  { a: !foo }\u0020
                   ^
       ]
     `);
