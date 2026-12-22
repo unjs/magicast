@@ -620,8 +620,17 @@ function genericPrintNoParens(path: any, options: any, print: any) {
       parts.push(
         path.call(print, "source"),
         maybePrintImportAssertions(path, options, print),
-        ";",
       );
+      let needsSemi = options.useSemi;
+      if (!needsSemi && n.loc && n.loc.lines) {
+        // Keep the semicolon if another token follows on the same line.
+        const trueLoc = util.getTrueLoc(n, n.loc.lines);
+        const afterEnd = trueLoc && n.loc.lines.skipSpaces(trueLoc.end);
+        needsSemi = Boolean(afterEnd && afterEnd.line === trueLoc.end.line);
+      }
+      if (needsSemi) {
+        parts.push(";");
+      }
 
       return concat(parts);
     }
