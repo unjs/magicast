@@ -30,7 +30,7 @@ pnpm add -D magicast
 Import utilities:
 
 ```js
-import { builders, createNode, generateCode, parseModule } from "magicast";
+import { builders, generateCode, parseModule } from "magicast";
 ```
 
 ## Examples
