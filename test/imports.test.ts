@@ -168,4 +168,126 @@ foo: []
     withSemi.imports.foo.from = "b";
     expect(withSemi.generate().code).toBe(`import { foo } from 'b';`);
   });
+
+  it("does not merge a named import into a namespace import", async () => {
+    const mod = parseModule(`import * as path from "path"`);
+
+    mod.imports.$append({ imported: "join", from: "path" });
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "import * as path from "path";
+      import { join } from "path";"
+    `);
+  });
+
+  it("does not merge a value import into a type-only import", async () => {
+    const mod = parseModule(`import type { UserConfig } from "vite"`);
+
+    mod.imports.$append({ imported: "defineConfig", from: "vite" });
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "import type { UserConfig } from "vite";
+      import { defineConfig } from "vite";"
+    `);
+  });
+
+  it("keeps a moved type-only import type-only", async () => {
+    const mod = parseModule(`import type { Foo } from "a"
+import type { Bar } from "b"
+import { baz } from "b"`);
+
+    mod.imports.Foo.from = "b";
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "import type { Bar, Foo } from "b";
+      import { baz } from "b";"
+    `);
+
+    mod.imports.Bar.from = "c";
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "import type { Bar } from "c";
+      import type { Foo } from "b";
+      import { baz } from "b";"
+    `);
+  });
+
+  it("keeps default and named type-only imports separate", async () => {
+    const mod = parseModule(`import type Foo from "a"
+import type { Bar } from "b"`);
+
+    mod.imports.Foo.from = "b";
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "import type Foo from "b";
+      import type { Bar } from "b";"
+    `);
+
+    mod.imports.Bar.from = "c";
+    mod.imports.Foo.from = "c";
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "import type Foo from "c";
+      import type { Bar } from "c";"
+    `);
+  });
+
+  it("does not merge a moved import into a namespace import", async () => {
+    const mod = parseModule(`import * as path from "path"
+import { join } from "pathe"`);
+
+    mod.imports.join.from = "path";
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "import * as path from "path";
+      import { join } from "path";"
+    `);
+  });
+
+  it("does not merge duplicate default or namespace-onto-named imports", async () => {
+    const dupDefault = parseModule(`import a from "x"`);
+    dupDefault.imports.$append({ imported: "default", local: "b", from: "x" });
+    expect(await generate(dupDefault)).toMatchInlineSnapshot(`
+      "import a from "x";
+      import b from "x";"
+    `);
+
+    const nsOntoNamed = parseModule(`import { a } from "x"`);
+    nsOntoNamed.imports.$append({ imported: "*", local: "ns", from: "x" });
+    expect(await generate(nsOntoNamed)).toMatchInlineSnapshot(`
+      "import { a } from "x";
+      import * as ns from "x";"
+    `);
+  });
+
+  it("places default specifiers before named specifiers when merging", async () => {
+    const mod = parseModule(`import { b } from "x"`);
+    mod.imports.$append({ imported: "default", local: "a", from: "x" });
+
+    expect(mod.imports.a.$declaration.specifiers.map(s => s.type)).toEqual([
+      "ImportDefaultSpecifier",
+      "ImportSpecifier",
+    ]);
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "import a, { b } from "x";"
+    `);
+  });
+
+  it("does not merge type imports into side-effect imports", async () => {
+    const declType = parseModule(`import "x"
+import type { A } from "a"`);
+    declType.imports.A.from = "x";
+    expect(await generate(declType)).toMatchInlineSnapshot(`
+      "import "x";
+      import type { A } from "x";"
+    `);
+
+    const inlineType = parseModule(`import "x"
+import { type A } from "a"`);
+    inlineType.imports.A.from = "x";
+    expect(await generate(inlineType)).toMatchInlineSnapshot(`
+      "import "x";
+      import { type A } from "x";"
+    `);
+  });
 });

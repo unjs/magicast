@@ -18,6 +18,59 @@ import { createProxy } from "./_utils";
 const b = recast.types.builders;
 const _importProxyCache = new WeakMap<any, ProxifiedImportItem>();
 
+// Whether `specifier` can be added to `declaration` while keeping the import valid
+function canMergeSpecifier(
+  declaration: ImportDeclaration,
+  specifier: { type: string },
+  importKind: ImportDeclaration["importKind"] = "value",
+): boolean {
+  // Do not merge into side-effect imports (`import "a"`)
+  if (declaration.specifiers.length === 0) {
+    return false;
+  }
+  // `import type { A } from "a"` can only hold type imports, and the reverse
+  if ((declaration.importKind ?? "value") !== importKind) {
+    return false;
+  }
+  // `import * as a from "a"` cannot be combined with other specifiers
+  if (
+    specifier.type === "ImportNamespaceSpecifier"
+    || declaration.specifiers.some(s => s.type === "ImportNamespaceSpecifier")
+  ) {
+    return false;
+  }
+  // `import type A, { B } from "a"` is invalid (TS1363)
+  if (
+    importKind === "type"
+    && declaration.specifiers.some(
+      s => (s.type === "ImportDefaultSpecifier")
+        !== (specifier.type === "ImportDefaultSpecifier"),
+    )
+  ) {
+    return false;
+  }
+  // An import declaration can only have one default specifier
+  if (specifier.type === "ImportDefaultSpecifier") {
+    return !declaration.specifiers.some(
+      s => s.type === "ImportDefaultSpecifier",
+    );
+  }
+  return true;
+}
+
+function addSpecifier(
+  declaration: ImportDeclaration,
+  specifier: { type: string },
+): void {
+  // A default specifier must precede named specifiers in the AST
+  if (specifier.type === "ImportDefaultSpecifier") {
+    declaration.specifiers.unshift(specifier as any);
+  }
+  else {
+    declaration.specifiers.push(specifier as any);
+  }
+}
+
 export function createImportProxy(
   node: ImportDeclaration,
   specifier:
@@ -72,8 +125,12 @@ export function createImportProxy(
           return;
         }
 
+        const importKind = node.importKind ?? "value";
         const declaration = root.body.find(
-          i => i.type === "ImportDeclaration" && i.source.value === value,
+          i =>
+            i.type === "ImportDeclaration"
+            && i.source.value === value
+            && canMergeSpecifier(i, specifier, importKind),
         ) as ImportDeclaration | undefined;
         if (!declaration && node.specifiers.length === 1) {
           // Keep the original declaration so recast can preserve its formatting.
@@ -88,13 +145,14 @@ export function createImportProxy(
 
         if (declaration) {
           // TODO: insert after the last import maybe?
-          declaration.specifiers.push(specifier as any);
+          addSpecifier(declaration, specifier);
           node = declaration;
         }
         else {
           const newDeclaration = b.importDeclaration(
             [specifier as any],
             b.stringLiteral(value),
+            importKind,
           );
           root.body.unshift(newDeclaration as any);
           node = newDeclaration as any;
@@ -161,10 +219,11 @@ export function createImportsProxy(
             );
 
     const declaration = imports.find(
-      i => i.from === value.from,
+      i =>
+        i.from === value.from && canMergeSpecifier(i.$declaration, specifier),
     )?.$declaration;
     if (declaration) {
-      declaration.specifiers.push(specifier as any);
+      addSpecifier(declaration, specifier);
     }
     else if (order === "prepend" || imports.length === 0) {
       root.body.unshift(
