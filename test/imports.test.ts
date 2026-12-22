@@ -162,6 +162,10 @@ foo: []
 
     mod.imports.foo.from = "b";
 
-    expect(mod.generate().code).not.toContain("from \"b\";");
+    expect(mod.generate().code).toBe(`import { foo } from "b"`);
+
+    const withSemi = parseModule(`import { foo } from 'a';`);
+    withSemi.imports.foo.from = "b";
+    expect(withSemi.generate().code).toBe(`import { foo } from 'b';`);
   });
 });
