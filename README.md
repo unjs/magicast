@@ -30,7 +30,7 @@ pnpm add -D magicast
 Import utilities:
 
 ```js
-import { builders, createNode, generateCode, parseModule } from "magicast";
+import { builders, generateCode, parseModule } from "magicast";
 ```
 
 ## Examples
@@ -130,7 +130,7 @@ const options = (mod.exports.default.list = builders.functionCall(
   [1, 2, 3],
 ));
 
-console.log(mod.generateCode()); // export default { list: create([1, 2, 3]) }
+console.log(generateCode(mod).code); // export default { list: create([1, 2, 3]) }
 ```
 
 ## Notes
@@ -140,13 +140,13 @@ As JavaScript is a very dynamic language, you should be aware that Magicast's co
 ```ts
 import { loadFile, writeFile } from "magicast";
 
-function updateConfig() {
+async function updateConfig() {
   try {
     const mod = await loadFile("config.js");
 
     mod.exports.default.foo.push("b");
 
-    await writeFile(mod);
+    await writeFile(mod, "config.js");
   }
   catch {
     console.error("Unable to update config.js");
