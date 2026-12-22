@@ -243,4 +243,51 @@ import { join } from "pathe"`);
       import { join } from "path";"
     `);
   });
+
+  it("does not merge duplicate default or namespace-onto-named imports", async () => {
+    const dupDefault = parseModule(`import a from "x"`);
+    dupDefault.imports.$append({ imported: "default", local: "b", from: "x" });
+    expect(await generate(dupDefault)).toMatchInlineSnapshot(`
+      "import a from "x";
+      import b from "x";"
+    `);
+
+    const nsOntoNamed = parseModule(`import { a } from "x"`);
+    nsOntoNamed.imports.$append({ imported: "*", local: "ns", from: "x" });
+    expect(await generate(nsOntoNamed)).toMatchInlineSnapshot(`
+      "import { a } from "x";
+      import * as ns from "x";"
+    `);
+  });
+
+  it("places default specifiers before named specifiers when merging", async () => {
+    const mod = parseModule(`import { b } from "x"`);
+    mod.imports.$append({ imported: "default", local: "a", from: "x" });
+
+    expect(mod.imports.a.$declaration.specifiers.map(s => s.type)).toEqual([
+      "ImportDefaultSpecifier",
+      "ImportSpecifier",
+    ]);
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "import a, { b } from "x";"
+    `);
+  });
+
+  it("does not merge type imports into side-effect imports", async () => {
+    const declType = parseModule(`import "x"
+import type { A } from "a"`);
+    declType.imports.A.from = "x";
+    expect(await generate(declType)).toMatchInlineSnapshot(`
+      "import "x";
+      import type { A } from "x";"
+    `);
+
+    const inlineType = parseModule(`import "x"
+import { type A } from "a"`);
+    inlineType.imports.A.from = "x";
+    expect(await generate(inlineType)).toMatchInlineSnapshot(`
+      "import "x";
+      import { type A } from "x";"
+    `);
+  });
 });

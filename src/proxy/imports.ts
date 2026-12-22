@@ -24,6 +24,10 @@ function canMergeSpecifier(
   specifier: { type: string },
   importKind: ImportDeclaration["importKind"] = "value",
 ): boolean {
+  // Do not merge into side-effect imports (`import "a"`)
+  if (declaration.specifiers.length === 0) {
+    return false;
+  }
   // `import type { A } from "a"` can only hold type imports, and the reverse
   if ((declaration.importKind ?? "value") !== importKind) {
     return false;
@@ -52,6 +56,19 @@ function canMergeSpecifier(
     );
   }
   return true;
+}
+
+function addSpecifier(
+  declaration: ImportDeclaration,
+  specifier: { type: string },
+): void {
+  // A default specifier must precede named specifiers in the AST
+  if (specifier.type === "ImportDefaultSpecifier") {
+    declaration.specifiers.unshift(specifier as any);
+  }
+  else {
+    declaration.specifiers.push(specifier as any);
+  }
 }
 
 export function createImportProxy(
@@ -128,7 +145,7 @@ export function createImportProxy(
 
         if (declaration) {
           // TODO: insert after the last import maybe?
-          declaration.specifiers.push(specifier as any);
+          addSpecifier(declaration, specifier);
           node = declaration;
         }
         else {
@@ -206,7 +223,7 @@ export function createImportsProxy(
         i.from === value.from && canMergeSpecifier(i.$declaration, specifier),
     )?.$declaration;
     if (declaration) {
-      declaration.specifiers.push(specifier as any);
+      addSpecifier(declaration, specifier);
     }
     else if (order === "prepend" || imports.length === 0) {
       root.body.unshift(
