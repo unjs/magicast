@@ -1,7 +1,7 @@
 {
   "name": "magicast",
   "type": "module",
-  "version": "0.5.5",
+  "version": "0.6.0",
   "packageManager": "pnpm@12.30.1",
   "description": "Modify a JS/TS file and write back magically just like JSON!",
   "license": "MIT",
