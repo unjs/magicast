@@ -621,7 +621,14 @@ function genericPrintNoParens(path: any, options: any, print: any) {
         path.call(print, "source"),
         maybePrintImportAssertions(path, options, print),
       );
-      if (options.useSemi) {
+      let needsSemi = options.useSemi;
+      if (!needsSemi && n.loc && n.loc.lines) {
+        // Keep the semicolon if another token follows on the same line.
+        const trueLoc = util.getTrueLoc(n, n.loc.lines);
+        const afterEnd = trueLoc && n.loc.lines.skipSpaces(trueLoc.end);
+        needsSemi = Boolean(afterEnd && afterEnd.line === trueLoc.end.line);
+      }
+      if (needsSemi) {
         parts.push(";");
       }
 
@@ -2836,16 +2843,6 @@ function printStatementSequence(path: any, options: any, print: any) {
       }
     } else {
       trailingSpace = "";
-    }
-
-    // Original same-line imports may lose their separator when reprinted.
-    if (
-      !options.useSemi &&
-      !prevTrailingSpace &&
-      !leadingSpace &&
-      filtered[i - 1]?.node?.type === "ImportDeclaration"
-    ) {
-      leadingSpace = "\n";
     }
 
     parts.push(maxSpace(prevTrailingSpace, leadingSpace), printed);

@@ -23,6 +23,7 @@ export function detectCodeFormat(
     quote: userStyles.quote === undefined,
     arrowParens: userStyles.arrowParensAlways === undefined,
     trailingComma: userStyles.trailingComma === undefined,
+    useSemi: userStyles.useSemi === undefined,
   };
 
   // Frequency counters and state
@@ -78,11 +79,17 @@ export function detectCodeFormat(
     }
 
     // Line ending analysis
-    if (trimmitedLine.at(-1) === ";") {
-      semiUsages++;
-    }
-    else if (trimmitedLine.length > 0) {
-      semiUsages--;
+    if (detect.useSemi && !/^(?:\/\/|\/\*|\*)/.test(trimmitedLine)) {
+      if (trimmitedLine.endsWith(";")) {
+        semiUsages++;
+      }
+      else if (
+        !/^\s/.test(line)
+        && trimmitedLine !== "}"
+        && !/[{[(,:?=+\-*/&|<>!.]$/.test(trimmitedLine)
+      ) {
+        semiUsages--;
+      }
     }
 
     // Syntax analysis

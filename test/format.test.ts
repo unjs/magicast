@@ -97,14 +97,38 @@ describe("format", () => {
     ).toContain("import { foo } from \"foo\";");
   });
 
-  it("separates a regenerated import from an originally same-line statement", () => {
-    const mod = parseModule("import { a } from 'x'; export default {}\n");
-    mod.imports.$append({ from: "x", imported: "b" });
-    mod.exports.extra = true;
+  it("auto-detects useSemi for multi-line config files on generated imports", () => {
+    const withSemi = parseModule(
+      "import { defineConfig } from \"vite\";\n\nexport default {\n  foo: 1,\n  bar: 2,\n};\n",
+    );
+    withSemi.imports.$append({ from: "pkg", imported: "bar" });
+    expect(detectCodeFormat(withSemi.$code).useSemi).toBe(true);
+    expect(generateCode(withSemi).code).toContain("import { bar } from \"pkg\";");
 
-    const code = generateCode(mod, { format: { useSemi: false } }).code;
-    expect(code).toMatch(/from ['"]x['"]\r?\nexport default/);
-    const reparsed = parseModule(code);
+    const withoutSemi = parseModule(
+      "import { defineConfig } from \"vite\"\n\nexport default {\n  foo: 1,\n  bar: 2,\n}\n",
+    );
+    withoutSemi.imports.$append({ from: "pkg", imported: "bar" });
+    expect(detectCodeFormat(withoutSemi.$code).useSemi).toBe(false);
+    const noSemiCode = generateCode(withoutSemi).code;
+    expect(noSemiCode).toContain("import { bar } from \"pkg\"");
+    expect(noSemiCode).not.toContain("import { bar } from \"pkg\";");
+  });
+
+  it("keeps a separator when regenerating an originally same-line import with useSemi: false", () => {
+    const onlyImport = parseModule("import { a } from 'x'; export default {}\n");
+    onlyImport.imports.$append({ from: "x", imported: "b" });
+
+    const onlyImportCode = generateCode(onlyImport, { format: { useSemi: false } }).code;
+    expect(onlyImportCode).toBe("import { a, b } from 'x'; export default {}");
+    expect(parseModule(onlyImportCode).imports.b.from).toBe("x");
+
+    const withBodyChange = parseModule("import { a } from 'x'; export default {}\n");
+    withBodyChange.imports.$append({ from: "x", imported: "b" });
+    withBodyChange.exports.extra = true;
+
+    const withBodyCode = generateCode(withBodyChange, { format: { useSemi: false } }).code;
+    const reparsed = parseModule(withBodyCode);
     expect(reparsed.imports.b.from).toBe("x");
     expect(reparsed.exports.extra).toBe(true);
   });
