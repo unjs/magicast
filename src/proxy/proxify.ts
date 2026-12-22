@@ -1,24 +1,29 @@
 import type { ASTNode } from "../types";
-import { MagicastError } from "../error";
 import type { Proxified, ProxifiedModule, ProxifiedValue } from "./types";
+import { MagicastError } from "../error";
+import { LITERALS_AST, LITERALS_TYPEOF } from "./_utils";
 import { proxifyArray } from "./array";
-import { proxifyFunctionCall } from "./function-call";
 import { proxifyArrowFunctionExpression } from "./arrow-function-expression";
-import { proxifyObject } from "./object";
-import { proxifyNewExpression } from "./new-expression";
+import { proxifyAwaitExpression } from "./await-expression";
+import { proxifyBinaryExpression } from "./binary-expression";
+import { proxifyBlockStatement } from "./block-statement";
+import { proxifyConditionalExpression } from "./conditional-expression";
+import { proxifyFunctionCall } from "./function-call";
+import { proxifyFunctionExpression } from "./function-expression";
 import { proxifyIdentifier } from "./identifier";
 import { proxifyLogicalExpression } from "./logical-expression";
 import { proxifyMemberExpression } from "./member-expression";
-import { proxifyBinaryExpression } from "./binary-expression";
-import { proxifyBlockStatement } from "./block-statement";
-import { proxifyFunctionExpression } from "./function-expression";
-import { LITERALS_AST, LITERALS_TYPEOF } from "./_utils";
-import { proxifyUnknownAstNode } from "./unknown-ast-node";
-import { proxifyConditionalExpression } from "./conditional-expression";
+import { proxifyNewExpression } from "./new-expression";
+import { proxifyObject } from "./object";
 
 const _cache = new WeakMap<ASTNode, any>();
 
 export function proxify<T>(node: ASTNode, mod?: ProxifiedModule): Proxified<T> {
+  // Array holes (sparse slots) are parsed as `null`; treat them as `undefined`.
+  if (node == null) {
+    return undefined as any;
+  }
+
   if (LITERALS_TYPEOF.has(typeof node)) {
     return node as any;
   }
@@ -31,6 +36,11 @@ export function proxify<T>(node: ASTNode, mod?: ProxifiedModule): Proxified<T> {
   if (node.type === "RegExpLiteral") {
     const { pattern, flags } = node;
     return new RegExp(pattern, flags) as any;
+  }
+
+  // Babel's NullLiteral has no `value` property
+  if (node.type === "NullLiteral") {
+    return null as any;
   }
 
   if (LITERALS_AST.has(node.type)) {
@@ -83,6 +93,10 @@ export function proxify<T>(node: ASTNode, mod?: ProxifiedModule): Proxified<T> {
       proxy = proxifyBinaryExpression(node, mod);
       break;
     }
+    case "AwaitExpression": {
+      proxy = proxifyAwaitExpression(node, mod);
+      break;
+    }
     case "ConditionalExpression": {
       proxy = proxifyConditionalExpression(node, mod);
       break;
@@ -97,7 +111,13 @@ export function proxify<T>(node: ASTNode, mod?: ProxifiedModule): Proxified<T> {
       break;
     }
     default: {
-      proxy = proxifyUnknownAstNode(node);
+      throw new MagicastError(
+        `Casting "${(node as any).type}" is not supported`,
+        {
+          ast: node,
+          code: mod?.$code,
+        },
+      );
     }
   }
 

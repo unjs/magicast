@@ -1,5 +1,5 @@
-import { expect, it, describe } from "vitest";
 import { parseModule } from "magicast";
+import { describe, expect, it } from "vitest";
 import { generate } from "./_utils";
 
 describe("imports", () => {
@@ -145,5 +145,27 @@ foo: []
         foo: [],
       });"
     `);
+  });
+
+  it("keeps an import proxy in sync after moving its source", () => {
+    const mod = parseModule(`import { foo } from "a"`);
+    const item = mod.imports.foo;
+
+    item.from = "b";
+
+    expect(item.from).toBe("b");
+    expect(mod.imports.foo.from).toBe("b");
+  });
+
+  it("preserves the original import formatting when moving its source", () => {
+    const mod = parseModule(`import { foo } from "a"`);
+
+    mod.imports.foo.from = "b";
+
+    expect(mod.generate().code).toBe(`import { foo } from "b"`);
+
+    const withSemi = parseModule(`import { foo } from 'a';`);
+    withSemi.imports.foo.from = "b";
+    expect(withSemi.generate().code).toBe(`import { foo } from 'b';`);
   });
 });

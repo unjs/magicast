@@ -1,12 +1,17 @@
 import type { ConditionalExpression } from "@babel/types";
-import { ProxifiedConditionalExpression, ProxifiedModule } from "./types";
-import { proxify } from "./proxify";
+import type { ProxifiedConditionalExpression, ProxifiedModule } from "./types";
+import { MagicastError } from "../error";
 import { createProxy } from "./_utils";
+import { proxify } from "./proxify";
 
 export function proxifyConditionalExpression(
   node: ConditionalExpression,
   mod?: ProxifiedModule,
 ): ProxifiedConditionalExpression {
+  if (node.type !== "ConditionalExpression") {
+    throw new MagicastError("Not a conditional expression");
+  }
+
   return createProxy(
     node,
     {

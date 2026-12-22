@@ -1,5 +1,7 @@
-import { expect, it, describe } from "vitest";
-import { CodeFormatOptions, detectCodeFormat } from "magicast";
+import type { CodeFormatOptions } from "magicast";
+import { detectCodeFormat, generateCode, parseModule } from "magicast";
+import { addVitePlugin } from "magicast/helpers";
+import { describe, expect, it } from "vitest";
 
 describe("format", () => {
   const cases: Array<{
@@ -15,17 +17,17 @@ describe("format", () => {
     },
     {
       name: "double quote",
-      code: 'console.log("hello")',
+      code: "console.log(\"hello\")",
       format: { quote: "double" },
     },
     {
       name: "indent 2",
-      code: '// hello;  if (test)\n    {console.log("hello")\n  }    ',
+      code: "// hello;  if (test)\n    {console.log(\"hello\")\n  }    ",
       format: { tabWidth: 2, useTabs: false },
     },
     {
       name: "indent 2 + tabs",
-      code: '// hello;\tif (test)\n\t\t{console.log("hello")\n\t}    ',
+      code: "// hello;\tif (test)\n\t\t{console.log(\"hello\")\n\t}    ",
       format: { tabWidth: 1, useTabs: true },
     },
     {
@@ -66,4 +68,55 @@ describe("format", () => {
       expect(detectedFormat).toMatchObject(testCase.format);
     });
   }
+
+  it("omits undetected options instead of returning them as undefined", () => {
+    // recast resolves its defaults with `hasOwnProperty`, so an own key holding
+    // `undefined` shadows the default instead of falling back to it.
+    const detectedFormat = detectCodeFormat("console.log('hello')");
+    expect(Object.keys(detectedFormat)).not.toContain("objectCurlySpacing");
+    expect(Object.keys(detectedFormat)).not.toContain("arrayBracketSpacing");
+  });
+
+  it("keeps object curly spacing when generating code", () => {
+    const mod = parseModule("import { defineConfig } from 'vite'\n");
+    mod.imports.$add({ from: "vite-plugin-pwa", imported: "VitePWA" });
+    expect(generateCode(mod).code).toContain(
+      "import { VitePWA } from 'vite-plugin-pwa'",
+    );
+  });
+
+  it("respects an explicit objectCurlySpacing override", () => {
+    const mod = parseModule("import { defineConfig } from 'vite'\n");
+    mod.imports.$add({ from: "vite-plugin-pwa", imported: "VitePWA" });
+    expect(
+      generateCode(mod, { format: { objectCurlySpacing: false } }).code,
+    ).toContain("import {VitePWA} from 'vite-plugin-pwa'");
+  });
+
+  it("keeps detected values when a user option is undefined", () => {
+    // `undefined` means "not specified" for detection, so it must not overwrite
+    // the detected value nor become an own key shadowing recast's default.
+    const code = "console.log('hello')";
+    const detectedFormat = detectCodeFormat(code, {
+      quote: undefined,
+      useTabs: undefined,
+    });
+    expect(detectedFormat.quote).toBe(detectCodeFormat(code).quote);
+    expect(detectedFormat.quote).toBe("single");
+    expect(detectedFormat.useTabs).toBe(false);
+  });
+});
+
+it.each([undefined, 4])("preserves tab indentation with tabWidth %s", (tabWidth) => {
+  const mod = parseModule(
+    "import { defineConfig } from 'vite'\n\nexport default defineConfig({\n\tplugins: []\n})\n",
+    tabWidth === undefined ? undefined : { tabWidth },
+  );
+  addVitePlugin(mod, {
+    from: "@vitejs/plugin-vue",
+    constructor: "vue",
+    options: { owo: true },
+  });
+  const code = generateCode(mod, { format: { tabWidth } }).code;
+  expect(code).toContain("\n\tplugins: [vue({\n\t\towo: true\n\t})]");
 });

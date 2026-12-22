@@ -1,8 +1,8 @@
-import * as recast from "recast";
 import type { ASTNode } from "../types";
-import { MagicastError } from "../error";
 import type { ProxifiedModule, ProxifiedObject } from "./types";
-import { literalToAst, createProxy, isValidPropName } from "./_utils";
+import * as recast from "recast";
+import { MagicastError } from "../error";
+import { createProxy, isValidPropName, literalToAst } from "./_utils";
 import { proxify } from "./proxify";
 
 const b = recast.types.builders;
@@ -22,18 +22,19 @@ export function proxifyObject<T extends object>(
     // Cast to any to handle type mismatch between recast and @babel/types
     const propType = (prop as any).type;
     if (
-      propType === "Property" ||
-      propType === "ObjectProperty" ||
-      propType === "ObjectMethod"
+      propType === "Property"
+      || propType === "ObjectProperty"
+      || propType === "ObjectMethod"
     ) {
       const propKey = (prop as any).key;
-      if (propKey.type === "Identifier") {
+      // `[key]` reads the variable `key` at runtime, so its name is not the property name
+      if (propKey.type === "Identifier" && !(prop as any).computed) {
         return propKey.name;
       }
       if (
-        propKey.type === "StringLiteral" ||
-        propKey.type === "NumericLiteral" ||
-        propKey.type === "BooleanLiteral"
+        propKey.type === "StringLiteral"
+        || propKey.type === "NumericLiteral"
+        || propKey.type === "BooleanLiteral"
       ) {
         return propKey.value.toString();
       }
@@ -82,20 +83,40 @@ export function proxifyObject<T extends object>(
     if (prop) {
       const propType = (prop as any).type;
       if (propType === "Property" || propType === "ObjectProperty") {
+        // A shorthand `{ foo }` shares one source span between key and
+        // value; replacing only the value would print it in place of the key.
+        if ((prop as any).shorthand) {
+          (prop as any).shorthand = false;
+        }
         (prop as any).value = value;
-      } else if (prop.type === "ObjectMethod") {
+      }
+      else if (prop.type === "ObjectMethod") {
         const newProp = b.property("init", b.identifier(key), value as any);
         const index = node.properties.indexOf(prop);
         if (index !== -1) {
           node.properties[index] = newProp as any;
         }
       }
-    } else {
+    }
+    else {
       const newProp = b.property(
         "init",
         isValidPropName(key) ? b.identifier(key) : b.stringLiteral(key),
         value as any,
       );
+      // Babel attaches comments inside an otherwise-empty object (e.g.
+      // `{ /* keep me */ }`) as `innerComments`, which recast's printer
+      // ignores when the node is reprinted after being modified. Move them
+      // onto the first inserted property as leading comments so they survive.
+      const innerComments = (node as any).innerComments;
+      if (innerComments?.length) {
+        (newProp as any).comments = innerComments.map((comment: any) => ({
+          ...comment,
+          leading: true,
+          trailing: false,
+        }));
+        (node as any).innerComments = [];
+      }
       node.properties.push(newProp as any);
     }
   };
@@ -105,14 +126,14 @@ export function proxifyObject<T extends object>(
     {
       $type: "object",
       toJSON() {
-        // eslint-disable-next-line unicorn/no-array-reduce
         return node.properties.reduce((acc, prop) => {
           const propName = getPropName(prop);
-          if (propName) {
+          if (propName !== undefined) {
             const propType = (prop as any).type;
             if (propType === "Property" || propType === "ObjectProperty") {
               acc[propName] = proxify((prop as any).value, mod);
-            } else if (prop.type === "ObjectMethod") {
+            }
+            else if (prop.type === "ObjectMethod") {
               const funcExpr = b.functionExpression(
                 null, // id must be null, not undefined
                 prop.params as any,
@@ -148,7 +169,7 @@ export function proxifyObject<T extends object>(
         if (typeof key !== "string") {
           key = String(key);
         }
-        const index = node.properties.findIndex((p) => getPropName(p) === key);
+        const index = node.properties.findIndex(p => getPropName(p) === key);
         if (index !== -1) {
           node.properties.splice(index, 1);
         }
@@ -156,14 +177,14 @@ export function proxifyObject<T extends object>(
       },
       ownKeys() {
         return node.properties
-          .map((p) => getPropName(p))
-          .filter(Boolean) as string[];
+          .map(p => getPropName(p))
+          .filter(name => name !== undefined) as string[];
       },
       getOwnPropertyDescriptor(target, key) {
         if (
-          typeof key === "string" &&
-          // eslint-disable-next-line unicorn/prefer-spread
-          Array.from(this.ownKeys!(target)).includes(key)
+          typeof key === "string"
+
+          && Array.from(this.ownKeys!(target)).includes(key)
         ) {
           return {
             enumerable: true,
@@ -174,7 +195,6 @@ export function proxifyObject<T extends object>(
       },
       has(_, key) {
         if (typeof key === "string") {
-          // eslint-disable-next-line unicorn/prefer-spread
           return Array.from(this.ownKeys!(_)).includes(key);
         }
         return false;

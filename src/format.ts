@@ -34,8 +34,8 @@ export function detectCodeFormat(
 
   // Syntax detection regex
   // TODO: Perf: Compile only for features we need to detect
-  const syntaxDetectRegex =
-    /(?<doubleQuote>"[^"]+")|(?<singleQuote>'[^']+')|(?<singleParam>\([^),]+\)\s*=>)|(?<trailingComma>,\s*[\]}])/g;
+  const syntaxDetectRegex
+    = /(?<doubleQuote>"[^"]+")|(?<singleQuote>'[^']+')|(?<singleParam>\([^),]+\)\s*=>)|(?<trailingComma>,\s*[\]}])/g;
   const syntaxUsages = {
     doubleQuote: 0,
     singleQuote: 0,
@@ -70,7 +70,8 @@ export function detectCodeFormat(
         }
         if (lineIndent[0] === "\t") {
           tabUsages++;
-        } else if (lineIndent.length > 0) {
+        }
+        else if (lineIndent.length > 0) {
           tabUsages--;
         }
       }
@@ -79,7 +80,8 @@ export function detectCodeFormat(
     // Line ending analysis
     if (trimmitedLine.at(-1) === ";") {
       semiUsages++;
-    } else if (trimmitedLine.length > 0) {
+    }
+    else if (trimmitedLine.length > 0) {
       semiUsages--;
     }
 
@@ -92,7 +94,7 @@ export function detectCodeFormat(
         }
         for (const key in syntaxUsages) {
           if (match.groups[key]) {
-            // @ts-ignore
+            // @ts-expect-error indexing with a template literal type key
             syntaxUsages[key]++;
           }
         }
@@ -103,7 +105,8 @@ export function detectCodeFormat(
       if (line.startsWith("}") || line.startsWith("]")) {
         if (previousLineTrailing) {
           multiLineTrailingCommaUsages++;
-        } else {
+        }
+        else {
           multiLineTrailingCommaUsages--;
         }
       }
@@ -111,7 +114,7 @@ export function detectCodeFormat(
     }
   }
 
-  return <CodeFormatOptions>{
+  const format = <CodeFormatOptions>{
     wrapColumn: maxLineLength,
     useTabs: tabUsages > 0,
     tabWidth: codeIndent,
@@ -121,8 +124,20 @@ export function detectCodeFormat(
     trailingComma:
       multiLineTrailingCommaUsages > 0 || syntaxUsages.trailingComma > 0,
     useSemi: semiUsages > 0,
-    arrayBracketSpacing: undefined, // TODO
-    objectCurlySpacing: undefined, // TODO
-    ...userStyles,
+    // TODO: detect arrayBracketSpacing / objectCurlySpacing
   };
+
+  // Only apply options the user actually specified. `undefined` means "not
+  // specified" here (see `detect` above), so it must not overwrite a detected
+  // value, and it must not end up as an own key either: recast resolves its
+  // defaults with `hasOwnProperty`, so a key holding `undefined` shadows the
+  // default rather than falling back to it (e.g. `objectCurlySpacing` would
+  // become falsy and print `{a}` instead of `{ a }`).
+  for (const key of Object.keys(userStyles) as (keyof CodeFormatOptions)[]) {
+    if (userStyles[key] !== undefined) {
+      format[key] = userStyles[key] as any;
+    }
+  }
+
+  return format;
 }

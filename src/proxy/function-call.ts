@@ -1,6 +1,6 @@
 import type { ASTNode } from "../types";
-import { MagicastError } from "../error";
 import type { ProxifiedFunctionCall, ProxifiedModule } from "./types";
+import { MagicastError } from "../error";
 import { createProxy } from "./_utils";
 import { proxifyArrayElements } from "./array";
 
@@ -15,6 +15,9 @@ export function proxifyFunctionCall<T extends []>(
   function stringifyExpression(node: ASTNode): string {
     if (node.type === "Identifier") {
       return node.name;
+    }
+    if (node.type === "Import") {
+      return "import";
     }
     if (node.type === "MemberExpression") {
       return `${stringifyExpression(node.object)}.${stringifyExpression(

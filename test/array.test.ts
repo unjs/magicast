@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
 import { parseModule } from "magicast";
+import { describe, expect, it } from "vitest";
 import { generate } from "./_utils";
 
 describe("array", () => {
@@ -31,9 +31,9 @@ describe("array", () => {
     );
 
     const foundIndex = mod.exports.default.findIndex(
-      (item) => item.foo === "bar",
+      item => item.foo === "bar",
     );
-    const found = mod.exports.default.find((item) => item.foo === "bar");
+    const found = mod.exports.default.find(item => item.foo === "bar");
 
     expect(foundIndex).toBe(1);
     expect(found).toMatchInlineSnapshot(`
@@ -67,12 +67,12 @@ describe("array", () => {
     expect(Array.isArray(arr)).toBe(true);
 
     // .map()
-    const ids = arr.map((item) => item.id);
+    const ids = arr.map(item => item.id);
     expect(ids).toEqual([1, 2, 3]);
 
     // .filter()
-    const filtered = arr.filter((item) => item.id > 1);
-    expect(filtered.map((item) => item.id)).toEqual([2, 3]);
+    const filtered = arr.filter(item => item.id > 1);
+    expect(filtered.map(item => item.id)).toEqual([2, 3]);
     expect(filtered.length).toBe(2);
 
     // .reduce()
@@ -81,7 +81,6 @@ describe("array", () => {
 
     // .forEach()
     let count = 0;
-    // eslint-disable-next-line unicorn/no-array-for-each
     arr.forEach(() => count++);
     expect(count).toBe(3);
 
@@ -93,5 +92,109 @@ describe("array", () => {
     const fullArray = [...arr];
     expect(fullArray.length).toBe(3);
     expect(fullArray[2].id).toBe(3);
+  });
+
+  it("push and unshift accept multiple values", async () => {
+    const mod = parseModule<{ default: string[] }>(`export default ["c"]`);
+    const arr = mod.exports.default;
+
+    expect(arr.push("d", "e")).toBe(3);
+    expect(arr.unshift("a", "b")).toBe(5);
+
+    expect([...arr]).toEqual(["a", "b", "c", "d", "e"]);
+    expect(await generate(mod)).toMatchInlineSnapshot(
+      `"export default ["a", "b", "c", "d", "e"];"`,
+    );
+  });
+
+  it("splice without a deleteCount removes the rest of the array", async () => {
+    const mod = parseModule<{ default: number[] }>(
+      `export default [1, 2, 3, 4]`,
+    );
+
+    const deleted = mod.exports.default.splice(1);
+
+    expect(deleted).toEqual([2, 3, 4]);
+    expect(mod.exports.default.length).toBe(1);
+    expect(await generate(mod)).toMatchInlineSnapshot(`"export default [1];"`);
+  });
+
+  it("splice with no arguments leaves elements intact", async () => {
+    const mod = parseModule<{ default: number[] }>(`export default [1, 2]`);
+
+    const deleted = (
+      mod.exports.default.splice as (start?: number) => number[]
+    )();
+
+    expect(deleted).toEqual([]);
+    expect([...mod.exports.default]).toEqual([1, 2]);
+    expect(await generate(mod)).toMatchInlineSnapshot(`"export default [1, 2];"`);
+
+    const deletedFromUndefined = (
+      mod.exports.default.splice as (start?: number) => number[]
+    )(undefined);
+
+    expect(deletedFromUndefined).toEqual([1, 2]);
+    expect([...mod.exports.default]).toEqual([]);
+    expect(await generate(mod)).toMatchInlineSnapshot(`"export default [];"`);
+  });
+
+  it("supports iterating sparse arrays", () => {
+    const mod = parseModule<{ default: Array<number | undefined> }>(
+      `export default [1, , 3]`,
+    );
+
+    expect([...mod.exports.default]).toEqual([1, undefined, 3]);
+    expect(Object.keys(mod.exports.default)).toEqual(["0", "2"]);
+    expect(mod.exports.default.shift()).toBe(1);
+    expect(mod.exports.default.shift()).toBeUndefined();
+    expect(mod.exports.default.pop()).toBe(3);
+  });
+
+  it("preserves holes in array callbacks and splice results", () => {
+    const mod = parseModule<{ default: Array<number | undefined> }>(
+      `export default [1, , 3]`,
+    );
+    const indexes: number[] = [];
+
+    const mapped = mod.exports.default.map((value, index) => {
+      indexes.push(index);
+      return value;
+    });
+    expect(indexes).toEqual([0, 2]);
+    expect(mapped).toHaveLength(3);
+    expect(Object.keys(mapped)).toEqual(["0", "2"]);
+    expect(mod.exports.default.filter(Boolean)).toEqual([1, 3]);
+
+    indexes.length = 0;
+    mod.exports.default.forEach((_, index) => indexes.push(index));
+    expect(indexes).toEqual([0, 2]);
+    expect(mod.exports.default.reduce((sum, value) => sum + value)).toBe(4);
+
+    const deleted = mod.exports.default.splice(0);
+    expect([...deleted]).toEqual([1, undefined, 3]);
+    expect(Object.keys(deleted)).toEqual(["0", "2"]);
+  });
+
+  it("does not visit elements appended during callbacks", () => {
+    for (const method of ["map", "filter", "forEach", "reduce"] as const) {
+      const mod = parseModule<{ default: number[] }>(`export default [1, 2]`);
+      const visited: number[] = [];
+      const visit = (value: number) => {
+        visited.push(value);
+        if (value === 1)
+          mod.exports.default.push(3);
+        return value;
+      };
+
+      if (method === "reduce")
+        mod.exports.default.reduce((sum, value) => sum + visit(value), 0);
+      else if (method === "filter")
+        mod.exports.default.filter(visit);
+      else
+        mod.exports.default[method](visit);
+
+      expect(visited).toEqual([1, 2]);
+    }
   });
 });
