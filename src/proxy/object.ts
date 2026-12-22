@@ -101,7 +101,9 @@ export function proxifyObject<T extends object>(
     else {
       const newProp = b.property(
         "init",
-        isValidPropName(key) ? b.identifier(key) : b.stringLiteral(key),
+        isValidPropName(key)
+          ? b.identifier(key)
+          : b.stringLiteral(key),
         value as any,
       );
       // Babel attaches comments inside an otherwise-empty object (e.g.

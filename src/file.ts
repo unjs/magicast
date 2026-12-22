@@ -17,7 +17,9 @@ export async function writeFile(
   filename: string,
   options?: ParseOptions,
 ): Promise<void> {
-  const ast = "$ast" in node ? node.$ast : node;
+  const ast = "$ast" in node
+    ? node.$ast
+    : node;
   const { code, map } = generateCode(ast, options);
   await fsp.writeFile(filename as string, code);
   if (map) {

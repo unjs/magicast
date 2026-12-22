@@ -40,7 +40,9 @@ export function parseExpression<T>(
     code.trim(),
   );
 
-  const parseCode = isStandaloneComment ? `${code}\nnull` : `(${code})`;
+  const parseCode = isStandaloneComment
+    ? `${code}\nnull`
+    : `(${code})`;
 
   const root: ParsedFileNode = parse(parseCode, {
     parser: options?.parser || getBabelParser(),

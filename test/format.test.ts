@@ -89,11 +89,15 @@ describe("format", () => {
     const mod = parseModule("export default {}\n");
     mod.imports.$append({ from: "foo", imported: "foo" });
 
-    const code = generateCode(mod, { format: { useSemi: false } }).code;
+    const code = generateCode(mod, {
+      format: { useSemi: false },
+    }).code;
     expect(code).toContain("import { foo } from \"foo\"");
     expect(code).not.toContain("import { foo } from \"foo\";");
     expect(
-      generateCode(mod, { format: { useSemi: true } }).code,
+      generateCode(mod, {
+        format: { useSemi: true },
+      }).code,
     ).toContain("import { foo } from \"foo\";");
   });
 
@@ -119,7 +123,9 @@ describe("format", () => {
     const onlyImport = parseModule("import { a } from 'x'; export default {}\n");
     onlyImport.imports.$append({ from: "x", imported: "b" });
 
-    const onlyImportCode = generateCode(onlyImport, { format: { useSemi: false } }).code;
+    const onlyImportCode = generateCode(onlyImport, {
+      format: { useSemi: false },
+    }).code;
     expect(onlyImportCode).toBe("import { a, b } from 'x'; export default {}");
     expect(parseModule(onlyImportCode).imports.b.from).toBe("x");
 
@@ -127,7 +133,9 @@ describe("format", () => {
     withBodyChange.imports.$append({ from: "x", imported: "b" });
     withBodyChange.exports.extra = true;
 
-    const withBodyCode = generateCode(withBodyChange, { format: { useSemi: false } }).code;
+    const withBodyCode = generateCode(withBodyChange, {
+      format: { useSemi: false },
+    }).code;
     const reparsed = parseModule(withBodyCode);
     expect(reparsed.imports.b.from).toBe("x");
     expect(reparsed.exports.extra).toBe(true);
@@ -137,7 +145,9 @@ describe("format", () => {
     const mod = parseModule("import { defineConfig } from 'vite'\n");
     mod.imports.$add({ from: "vite-plugin-pwa", imported: "VitePWA" });
     expect(
-      generateCode(mod, { format: { objectCurlySpacing: false } }).code,
+      generateCode(mod, {
+        format: { objectCurlySpacing: false },
+      }).code,
     ).toContain("import {VitePWA} from 'vite-plugin-pwa'");
   });
 
@@ -158,13 +168,17 @@ describe("format", () => {
 it.each([undefined, 4])("preserves tab indentation with tabWidth %s", (tabWidth) => {
   const mod = parseModule(
     "import { defineConfig } from 'vite'\n\nexport default defineConfig({\n\tplugins: []\n})\n",
-    tabWidth === undefined ? undefined : { tabWidth },
+    tabWidth === undefined
+      ? undefined
+      : { tabWidth },
   );
   addVitePlugin(mod, {
     from: "@vitejs/plugin-vue",
     constructor: "vue",
     options: { owo: true },
   });
-  const code = generateCode(mod, { format: { tabWidth } }).code;
+  const code = generateCode(mod, {
+    format: { tabWidth },
+  }).code;
   expect(code).toContain("\n\tplugins: [vue({\n\t\towo: true\n\t})]");
 });

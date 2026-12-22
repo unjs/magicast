@@ -12,7 +12,11 @@ describe("literalToAst", () => {
     expect(run(true)).toMatchInlineSnapshot("\"true\"");
     expect(run(undefined)).toMatchInlineSnapshot("\"undefined\"");
     expect(run(null)).toMatchInlineSnapshot("\"null\"");
-    expect(run([undefined, 1, { foo: "bar" }])).toMatchInlineSnapshot(`
+    expect(run([
+      undefined,
+      1,
+      { foo: "bar" },
+    ])).toMatchInlineSnapshot(`
       "[undefined, 1, {
           foo: "bar"
       }]"
@@ -52,7 +56,12 @@ describe("literalToAst", () => {
   describe("makeProxyUtils", () => {
     it("trap in operator", () => {
       const mod = parseModule("");
-      const keys = ["$code", "$type", "$ast", "__magicast_proxy"];
+      const keys = [
+        "$code",
+        "$type",
+        "$ast",
+        "__magicast_proxy",
+      ];
       for (const key of keys) {
         expect(key in mod).toBe(true);
       }

@@ -126,7 +126,9 @@ export function detectCodeFormat(
     useTabs: tabUsages > 0,
     tabWidth: codeIndent,
     quote:
-      syntaxUsages.singleQuote > syntaxUsages.doubleQuote ? "single" : "double",
+      syntaxUsages.singleQuote > syntaxUsages.doubleQuote
+        ? "single"
+        : "double",
     arrowParensAlways: syntaxUsages.singleParam > 0,
     trailingComma:
       multiLineTrailingCommaUsages > 0 || syntaxUsages.trailingComma > 0,
