@@ -53,6 +53,19 @@ describe("literalToAst", () => {
     expect(() => run(obj)).toThrowError("Can not serialize circular reference");
   });
 
+  it("shared references", () => {
+    const shared = [1];
+    expect(run([shared, shared])).toBe("[[1], [1]]");
+    const map = new Map().set(shared, shared);
+    expect(run(map)).toBe("new Map([[[1], [1]]])");
+    expect(run({ a: shared, b: shared })).toMatchInlineSnapshot(`
+      "{
+          a: [1],
+          b: [1]
+      }"
+    `);
+  });
+
   describe("makeProxyUtils", () => {
     it("trap in operator", () => {
       const mod = parseModule("");
