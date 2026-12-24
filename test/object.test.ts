@@ -376,6 +376,25 @@ export default {
     expect({ ...config.list }).toEqual({ 0: null, 1: 1 });
   });
 
+  it("object property with negative number", async () => {
+    const mod = parseModule(
+      `export default { zIndex: -1, offset: { x: -0.5 }, list: [1, -2] }`,
+    );
+    const config = mod.exports.default;
+
+    expect(config.zIndex).toBe(-1);
+    expect([...config.list]).toEqual([1, -2]);
+    expect(JSON.stringify(config)).toBe(
+      `{"zIndex":-1,"offset":{"x":-0.5},"list":[1,-2]}`,
+    );
+
+    config.zIndex -= 1;
+
+    expect(await generate(mod)).toMatchInlineSnapshot(
+      `"export default { zIndex: -2, offset: { x: -0.5 }, list: [1, -2] };"`,
+    );
+  });
+
   it("proxified array should be an array", async () => {
     const mod = parseModule(`export default { myArray: [1, "a"] }`);
 
