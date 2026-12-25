@@ -197,4 +197,71 @@ describe("array", () => {
       expect(visited).toEqual([1, 2]);
     }
   });
+
+  it("supports native methods that check whether an index exists", () => {
+    const list = () =>
+      parseModule<{ default: string[] }>(`export default ["a", "b", "c", "b"]`)
+        .exports
+        .default;
+
+    expect(list().some(value => value.startsWith("b"))).toBe(true);
+    expect(list().every(value => value.startsWith("a"))).toBe(false);
+    expect(list().indexOf("b")).toBe(1);
+    expect(list().lastIndexOf("b")).toBe(3);
+    expect(list().slice(1)).toEqual(["b", "c", "b"]);
+    expect(list().concat("d")).toEqual(["a", "b", "c", "b", "d"]);
+    expect(list().flatMap(value => [value, value])).toHaveLength(8);
+    expect(list().reduceRight((all, value) => all + value)).toBe("bcba");
+  });
+
+  it("sorts, reverses and copies elements in place", async () => {
+    const mod = parseModule<{ default: { name: string }[] }>(
+      `export default [{ name: "b" }, { name: "c" }, { name: "a" }]`,
+    );
+
+    mod.exports.default.sort((a, b) => a.name.localeCompare(b.name));
+    expect(await generate(mod)).toMatchInlineSnapshot(
+      `"export default [{ name: "a" }, { name: "b" }, { name: "c" }];"`,
+    );
+
+    mod.exports.default.reverse();
+    expect(await generate(mod)).toMatchInlineSnapshot(
+      `"export default [{ name: "c" }, { name: "b" }, { name: "a" }];"`,
+    );
+
+    mod.exports.default.copyWithin(0, 2);
+    expect(await generate(mod)).toMatchInlineSnapshot(
+      `"export default [{ name: "a" }, { name: "b" }, { name: "a" }];"`,
+    );
+  });
+
+  it("reports existing indexes and skips empty slots", () => {
+    const mod = parseModule<{ default: number[] }>(`export default [1, , 3]`);
+    const arr = mod.exports.default;
+
+    expect(0 in arr).toBe(true);
+    expect(1 in arr).toBe(false);
+    expect(3 in arr).toBe(false);
+    expect("length" in arr).toBe(true);
+    expect("push" in arr).toBe(true);
+
+    const visited: number[] = [];
+    arr.some((value) => {
+      visited.push(value);
+      return false;
+    });
+    expect(visited).toEqual([1, 3]);
+  });
+
+  it("applies changes to length", async () => {
+    const mod = parseModule<{ default: number[] }>(`export default [1, 2, 3]`);
+
+    mod.exports.default.length = 2;
+    expect(await generate(mod)).toMatchInlineSnapshot(
+      `"export default [1, 2];"`,
+    );
+
+    mod.exports.default.length = 0;
+    expect(await generate(mod)).toMatchInlineSnapshot(`"export default [];"`);
+  });
 });
