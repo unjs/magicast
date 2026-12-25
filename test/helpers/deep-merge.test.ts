@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseModule } from "../../src";
+import { generateCode, parseModule } from "../../src";
 import { deepMergeObject } from "../../src/helpers/deep-merge";
 
 describe("deepMergeObject", () => {
@@ -26,5 +26,25 @@ describe("deepMergeObject", () => {
     const sourceWithUndefined = { b: undefined };
     deepMergeObject(proxifiedObject, sourceWithUndefined);
     expect(proxifiedObject.b).toBeUndefined();
+  });
+
+  // Regression test for #51: merging a parsed module into an empty one
+  // recursed into properties that are undefined on the target.
+  it("should merge a parsed module into an empty module", () => {
+    const ast = parseModule("");
+    const importsAst = parseModule(
+      `import { browser } from "$app/environment"\nimport { x } from "y"`,
+    );
+
+    expect(() => deepMergeObject(ast as any, importsAst)).not.toThrow();
+    const { code } = generateCode(ast);
+    expect(code).toContain(`from "$app/environment"`);
+    expect(code).toContain(`from "y"`);
+  });
+
+  it("should merge nested objects into undefined properties", () => {
+    const mod = parseModule(`export default {}`);
+    deepMergeObject(mod.exports.default, { a: { b: { c: 1 } } });
+    expect(generateCode(mod).code).toContain("c: 1");
   });
 });
