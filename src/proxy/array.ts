@@ -203,6 +203,10 @@ export function proxifyArrayElements<T extends any[]>(
       if (typeof key === "symbol") {
         return Reflect.set(target, key, value, receiver);
       }
+      if (key === "length") {
+        elements.length = value;
+        return true;
+      }
       const index = +key;
       if (!Number.isNaN(index)) {
         elements[index] = literalToAst(value);
@@ -220,6 +224,17 @@ export function proxifyArrayElements<T extends any[]>(
         return true;
       }
       return Reflect.deleteProperty(target, key);
+    },
+    // Native methods such as `some`, `indexOf`, `slice` and `sort` skip every
+    // index that is not reported here
+    has(target, key) {
+      if (typeof key !== "symbol") {
+        const index = +key;
+        if (!Number.isNaN(index)) {
+          return elements[index] != null;
+        }
+      }
+      return key in utils || Reflect.has(target, key);
     },
     ownKeys() {
       return [
