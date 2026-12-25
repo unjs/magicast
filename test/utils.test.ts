@@ -23,6 +23,13 @@ describe("literalToAst", () => {
     `);
   });
 
+  it("bigint", () => {
+    expect(run(0n)).toBe("0n");
+    expect(run(456n)).toBe("456n");
+    expect(run(9007199254740993n)).toBe("9007199254740993n");
+    expect(run(-456n)).toBe("-456n");
+  });
+
   it("built-in objects", () => {
     expect(run(new Set(["foo", 1]))).toMatchInlineSnapshot(
       `"new Set(["foo", 1])"`,

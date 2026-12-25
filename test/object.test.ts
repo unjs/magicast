@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateCode, parseModule } from "../src";
+import { generateCode, parseExpression, parseModule } from "../src";
 import { deepMergeObject } from "../src/helpers/deep-merge";
 import { generate } from "./_utils";
 
@@ -500,5 +500,54 @@ export default {
         key: 3,
       };"
     `);
+  });
+
+  it("object property with BigInt literal", () => {
+    const mod = parseModule<{
+      default: {
+        dec: bigint;
+        hex: bigint;
+        bin: bigint;
+        oct: bigint;
+        sep: bigint;
+        large: bigint;
+        list: bigint[];
+      };
+    }>(
+      `export default { dec: 123n, hex: 0xffn, bin: 0b1010n, oct: 0o77n, sep: 1_000_000n, large: 9007199254740993n, list: [0n, 42n] }`,
+    );
+    const config = mod.exports.default;
+
+    expect(config.dec).toBe(123n);
+    expect(config.hex).toBe(255n);
+    expect(config.bin).toBe(10n);
+    expect(config.oct).toBe(63n);
+    expect(config.sep).toBe(1_000_000n);
+    expect(config.large).toBe(9007199254740993n);
+    expect(config.list[0]).toBe(0n);
+    expect(config.list[1]).toBe(42n);
+    expect(parseExpression<bigint>("123n")).toBe(123n);
+  });
+
+  it("writes and round-trips BigInt literals", () => {
+    const mod = parseModule<{
+      default: { a: bigint; large: bigint; neg: bigint };
+    }>(`export default { a: 1n }`);
+
+    mod.exports.default.a = 456n;
+    mod.exports.default.large = 9007199254740993n;
+    mod.exports.default.neg = -42n;
+
+    expect(mod.exports.default.a).toBe(456n);
+    expect(mod.exports.default.large).toBe(9007199254740993n);
+
+    const code = generateCode(mod).code;
+    expect(code).toContain("a: 456n");
+    expect(code).toContain("large: 9007199254740993n");
+    expect(code).toContain("neg: -42n");
+
+    const reparsed = parseModule<{ default: { a: bigint; large: bigint } }>(code);
+    expect(reparsed.exports.default.a).toBe(456n);
+    expect(reparsed.exports.default.large).toBe(9007199254740993n);
   });
 });

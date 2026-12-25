@@ -36,6 +36,13 @@ export function literalToAst(value: any, seen = new Set()): ASTNode {
   if (value === null) {
     return b.literal(null) as any;
   }
+  if (typeof value === "bigint") {
+    return (
+      value < 0n
+        ? b.unaryExpression("-", b.bigIntLiteral((-value).toString()))
+        : b.bigIntLiteral(value.toString())
+    ) as any;
+  }
   if (LITERALS_TYPEOF.has(typeof value)) {
     return b.literal(value) as any;
   }
