@@ -110,4 +110,27 @@ describe("function-calls", () => {
     expect(mod.exports.default.$args[0].$body.$type).toBe("object");
     expect(mod.exports.default.$args[0].$body.mode).toBe("test");
   });
+
+  it("replaces function call arguments when assigning $args", async () => {
+    const mod = parseModule(`export default defineConfig({ foo: 1 })`);
+
+    mod.exports.default.$args = [
+      { bar: 2 },
+      "extra",
+    ];
+    expect(mod.exports.default.$args.$type).toBe("array");
+    expect(mod.exports.default.$args[0].bar).toBe(2);
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "export default defineConfig(
+        {
+          bar: 2,
+        },
+        "extra",
+      );"
+    `);
+
+    mod.exports.default.$args = [];
+    expect(mod.exports.default.$args.length).toBe(0);
+    expect(await generate(mod)).toMatchInlineSnapshot(`"export default defineConfig();"`);
+  });
 });

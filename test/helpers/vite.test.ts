@@ -253,4 +253,92 @@ export default defineConfig({
       export default myConfig;"
     `);
   });
+
+  it("updates plugin config with a function handler", async () => {
+    const code = `
+import { defineConfig } from 'vite'
+import Inspect from 'vite-plugin-inspect'
+
+export default defineConfig({
+  plugins: [Inspect({ build: true })]
+})
+`;
+    const mod = parseModule(code);
+
+    const updated = updateVitePluginConfig(
+      mod,
+      "vite-plugin-inspect",
+      args => [
+        ...args,
+        { extra: true },
+      ],
+    );
+    expect(updated).toBe(true);
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "import { defineConfig } from "vite";
+      import Inspect from "vite-plugin-inspect";
+
+      export default defineConfig({
+        plugins: [
+          Inspect(
+            { build: true },
+            {
+              extra: true,
+            },
+          ),
+        ],
+      });"
+    `);
+
+    updateVitePluginConfig(mod, "vite-plugin-inspect", () => [
+      { dev: false },
+    ]);
+    updateVitePluginConfig(mod, "vite-plugin-inspect", { build: false });
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "import { defineConfig } from "vite";
+      import Inspect from "vite-plugin-inspect";
+
+      export default defineConfig({
+        plugins: [
+          Inspect({
+            dev: false,
+            build: false,
+          }),
+        ],
+      });"
+    `);
+  });
+
+  it("updates plugin config when function handler mutates args in place", async () => {
+    const code = `
+import { defineConfig } from 'vite'
+import Inspect from 'vite-plugin-inspect'
+
+export default defineConfig({
+  plugins: [Inspect({ build: true })]
+})
+`;
+    const mod = parseModule(code);
+
+    updateVitePluginConfig(mod, "vite-plugin-inspect", (args) => {
+      args[0].dev = false;
+      return args;
+    });
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "import { defineConfig } from "vite";
+      import Inspect from "vite-plugin-inspect";
+
+      export default defineConfig({
+        plugins: [
+          Inspect({
+            build: true,
+            dev: false,
+          }),
+        ],
+      });"
+    `);
+  });
 });
