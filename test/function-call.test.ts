@@ -133,4 +133,25 @@ describe("function-calls", () => {
     expect(mod.exports.default.$args.length).toBe(0);
     expect(await generate(mod)).toMatchInlineSnapshot(`"export default defineConfig();"`);
   });
+
+  it("keeps comments and type assertions of kept arguments when assigning $args", () => {
+    const mod = parseModule(
+      `export default f(/* note */ 1, value as string, { a: 1 } satisfies A, 2n)`,
+    );
+    const call = mod.exports.default;
+
+    call.$args = [
+      1,
+      call.$args[1],
+      call.$args[2],
+      "2",
+      true,
+    ];
+    expect(mod.generate().code).toBe(
+      `export default f(/* note */ 1, value as string, { a: 1 } satisfies A, "2", true);`,
+    );
+
+    call.$args = [call.$args[1], 1];
+    expect(mod.generate().code).toBe(`export default f(value as string, 1);`);
+  });
 });

@@ -4,6 +4,35 @@ import { MagicastError } from "../error";
 import { createProxy, literalToAst } from "./_utils";
 import { proxifyArrayElements } from "./array";
 
+/**
+ * Converts a value to an argument. The node of an argument that is kept is used
+ * again, with its comments and type assertions.
+ */
+function toArgument(value: any, index: number, previous: ASTNode[]): ASTNode {
+  const ast = literalToAst(value);
+  const same = previous.find(node => unwrapTypes(node) === ast);
+  if (same) {
+    return same;
+  }
+  const current = previous[index] && unwrapTypes(previous[index]);
+  if (
+    current
+    && current.type !== "BigIntLiteral"
+    && "value" in current
+    && current.value === value
+  ) {
+    return previous[index];
+  }
+  return ast;
+}
+
+function unwrapTypes(node: ASTNode): ASTNode {
+  while (node.type === "TSAsExpression" || node.type === "TSSatisfiesExpression") {
+    node = node.expression as ASTNode;
+  }
+  return node;
+}
+
 export function proxifyFunctionCall<T extends []>(
   node: ASTNode,
   mod?: ProxifiedModule,
@@ -41,10 +70,11 @@ export function proxifyFunctionCall<T extends []>(
         if (value === argumentsProxy) {
           return;
         }
+        const previous = [...node.arguments] as ASTNode[];
         node.arguments.splice(
           0,
           node.arguments.length,
-          ...Array.from(value, i => literalToAst(i) as any),
+          ...Array.from(value, (item, i) => toArgument(item, i, previous) as any),
         );
       },
     },
