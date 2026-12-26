@@ -199,6 +199,18 @@ describe("format", () => {
     expect(generateCode(mod, { quote: "double" }).code).toContain("['a', \"b\"]");
   });
 
+  it("respects format options for a bare AST", () => {
+    const mod = parseModule("export default {}");
+    mod.exports.default.foo = "a";
+
+    expect(generateCode(mod.$ast).code).toContain("foo: \"a\"");
+    expect(
+      generateCode(mod.$ast, {
+        format: { quote: "single" },
+      }).code,
+    ).toContain("foo: 'a'");
+  });
+
   it("respects format options in writeFile", async () => {
     const dir = await fsp.mkdtemp(join(tmpdir(), "magicast-format-"));
     const file = join(dir, "config.js");

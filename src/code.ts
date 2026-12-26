@@ -92,20 +92,23 @@ export function generateCode(
     ast = b.expressionStatement(ast);
   }
 
+  const format = options.format || {};
   const formatOptions
     = options.format === false || !("$code" in node)
-      ? {}
-      : detectCodeFormat(node.$code, options.format);
-
-  // An option that is `undefined` must not replace the detected format.
-  const definedOptions = Object.fromEntries(
-    Object.entries(options).filter(([, value]) => value !== undefined),
-  );
+      ? omitUndefined(format)
+      : detectCodeFormat(node.$code, format);
 
   const { code, map } = print(ast, {
     ...formatOptions,
-    ...definedOptions,
+    ...omitUndefined(options),
   });
 
   return { code, map };
+}
+
+// An option that is `undefined` must not replace the detected format.
+function omitUndefined(options: object) {
+  return Object.fromEntries(
+    Object.entries(options).filter(([, value]) => value !== undefined),
+  );
 }
