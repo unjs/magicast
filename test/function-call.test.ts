@@ -1,4 +1,4 @@
-import type { ProxifiedModule } from "magicast";
+import type { ProxifiedFunctionCall, ProxifiedModule } from "magicast";
 import { builders, parseModule } from "magicast";
 import { describe, expect, it } from "vitest";
 import { generate } from "./_utils";
@@ -153,5 +153,14 @@ describe("function-calls", () => {
 
     call.$args = [call.$args[1], 1];
     expect(mod.generate().code).toBe(`export default f(value as string, 1);`);
+  });
+
+  it("accepts a plain array for $args and skips empty slots in the old arguments", () => {
+    const mod = parseModule(`export default f(1)`);
+    const call = mod.exports.default as ProxifiedFunctionCall<number[]>;
+
+    call.$args[2] = 3;
+    call.$args = [1, 2, 3];
+    expect(mod.generate().code).toBe(`export default f(1, 2, 3);`);
   });
 });

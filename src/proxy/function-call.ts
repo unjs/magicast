@@ -10,7 +10,7 @@ import { proxifyArrayElements } from "./array";
  */
 function toArgument(value: any, index: number, previous: ASTNode[]): ASTNode {
   const ast = literalToAst(value);
-  const same = previous.find(node => unwrapTypes(node) === ast);
+  const same = previous.find(node => node && unwrapTypes(node) === ast);
   if (same) {
     return same;
   }
