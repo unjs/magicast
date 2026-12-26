@@ -205,6 +205,9 @@ describe("format", () => {
       const written = await fsp.readFile(file, "utf8");
 
       expect(written).toContain("['a', \"b\"]");
+
+      await writeFile(mod, file, { quote: "double" });
+      expect(await fsp.readFile(file, "utf8")).toBe(written);
     }
     finally {
       await fsp.rm(dir, { recursive: true, force: true });

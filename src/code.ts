@@ -98,8 +98,8 @@ export function generateCode(
       : detectCodeFormat(node.$code, options.format);
 
   const { code, map } = print(ast, {
-    ...options,
     ...formatOptions,
+    ...options,
   });
 
   return { code, map };
