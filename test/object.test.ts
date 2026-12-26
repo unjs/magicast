@@ -540,14 +540,18 @@ export default {
 
     expect(mod.exports.default.a).toBe(456n);
     expect(mod.exports.default.large).toBe(9007199254740993n);
+    expect(mod.exports.default.neg).toBe(-42n);
 
     const code = generateCode(mod).code;
     expect(code).toContain("a: 456n");
     expect(code).toContain("large: 9007199254740993n");
     expect(code).toContain("neg: -42n");
 
-    const reparsed = parseModule<{ default: { a: bigint; large: bigint } }>(code);
+    const reparsed = parseModule<{
+      default: { a: bigint; large: bigint; neg: bigint };
+    }>(code);
     expect(reparsed.exports.default.a).toBe(456n);
     expect(reparsed.exports.default.large).toBe(9007199254740993n);
+    expect(reparsed.exports.default.neg).toBe(-42n);
   });
 });
