@@ -97,9 +97,14 @@ export function generateCode(
       ? {}
       : detectCodeFormat(node.$code, options.format);
 
+  // An option that is `undefined` must not replace the detected format.
+  const definedOptions = Object.fromEntries(
+    Object.entries(options).filter(([, value]) => value !== undefined),
+  );
+
   const { code, map } = print(ast, {
     ...formatOptions,
-    ...options,
+    ...definedOptions,
   });
 
   return { code, map };

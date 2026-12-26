@@ -191,6 +191,14 @@ describe("format", () => {
     }
   });
 
+  it("keeps the detected format when an option is undefined", () => {
+    const mod = parseModule("export default {\n  foo: ['a'],\n}\n");
+    mod.exports.default.foo.push("b");
+
+    expect(generateCode(mod, { quote: undefined }).code).toContain("['a', 'b']");
+    expect(generateCode(mod, { quote: "double" }).code).toContain("['a', \"b\"]");
+  });
+
   it("respects format options in writeFile", async () => {
     const dir = await fsp.mkdtemp(join(tmpdir(), "magicast-format-"));
     const file = join(dir, "config.js");
