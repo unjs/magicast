@@ -43,6 +43,18 @@ export function proxify<T>(node: ASTNode, mod?: ProxifiedModule): Proxified<T> {
     return null as any;
   }
 
+  // Babel's BigIntLiteral stores `value` as a string
+  if (node.type === "BigIntLiteral") {
+    return BigInt(node.value) as any;
+  }
+  if (
+    node.type === "UnaryExpression"
+    && node.operator === "-"
+    && node.argument.type === "BigIntLiteral"
+  ) {
+    return -BigInt(node.argument.value) as any;
+  }
+
   if (LITERALS_AST.has(node.type)) {
     return (node as any).value as any;
   }
