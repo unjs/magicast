@@ -273,6 +273,60 @@ import { join } from "pathe"`);
     `);
   });
 
+  it("adds side-effect imports when `imported` is omitted", async () => {
+    const mod = parseModule(`import { defineConfig } from "vite"
+
+export default defineConfig({})`);
+
+    mod.imports.$add({ from: "my-global-styles.css" });
+    mod.imports.$append({ from: "theme.css" });
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "import "my-global-styles.css";
+      import { defineConfig } from "vite";
+
+      import "theme.css";
+
+      export default defineConfig({});"
+    `);
+  });
+
+  it("does not duplicate a side-effect import", async () => {
+    const mod = parseModule(`import "a.css"
+import { foo } from "b"
+import type { Bar } from "c"`);
+
+    // Already a side-effect import, and "b" is already evaluated by the
+    // value import, so both are no-ops. The type-only import of "c"
+    // does not evaluate it, so the side-effect import is still added.
+    mod.imports.$add({ from: "a.css" });
+    mod.imports.$append({ from: "b" });
+    mod.imports.$append({ from: "c" });
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "import "a.css";
+      import { foo } from "b";
+      import type { Bar } from "c";
+      import "c";"
+    `);
+  });
+
+  it("appends after side-effect imports", async () => {
+    const mod = parseModule(`import "a.css"
+
+export default {}`);
+
+    mod.imports.$append({ imported: "foo", from: "b" });
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "import "a.css";
+
+      import { foo } from "b";
+
+      export default {};"
+    `);
+  });
+
   it("does not merge type imports into side-effect imports", async () => {
     const declType = parseModule(`import "x"
 import type { A } from "a"`);

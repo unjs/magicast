@@ -193,14 +193,50 @@ export function createImportsProxy(
     return imports;
   };
 
+  const getImportDeclarations = () =>
+    root.body.filter(
+      (n): n is ImportDeclaration => n.type === "ImportDeclaration",
+    );
+
+  // Add a side-effect import (`import "from"`), e.g. for CSS files.
+  // No-op when the module is already imported for its side effects:
+  // an existing side-effect import, or any value import from the same
+  // source, already evaluates it. A type-only import does not.
+  const addSideEffectImport = (from: string, order: "prepend" | "append") => {
+    const declarations = getImportDeclarations();
+    const alreadyImported = declarations.some(
+      d =>
+        d.source.value === from
+        && (d.specifiers.length === 0 || (d.importKind ?? "value") !== "type"),
+    );
+    if (alreadyImported) {
+      return true;
+    }
+    const declaration = b.importDeclaration(
+      [],
+      b.stringLiteral(from),
+    ) as any;
+    if (order === "prepend" || declarations.length === 0) {
+      root.body.unshift(declaration);
+    }
+    else {
+      const lastImport = declarations.at(-1)!;
+      root.body.splice(root.body.indexOf(lastImport) + 1, 0, declaration);
+    }
+    return true;
+  };
+
   const updateImport = (
-    key: string,
+    key: string | undefined,
     value: ImportItemInput,
     order: "prepend" | "append",
   ) => {
+    if (!value.imported) {
+      return addSideEffectImport(value.from, order);
+    }
     const imports = getAllImports();
     const item = imports.find(i => i.local === key);
-    const local = value.local || key;
+    const local = value.local || key || value.imported;
     if (item) {
       item.imported = value.imported;
       item.local = local;
@@ -225,14 +261,15 @@ export function createImportsProxy(
     if (declaration) {
       addSpecifier(declaration, specifier);
     }
-    else if (order === "prepend" || imports.length === 0) {
+    else if (order === "prepend" || getImportDeclarations().length === 0) {
       root.body.unshift(
         b.importDeclaration([specifier], b.stringLiteral(value.from)) as any,
       );
     }
     else {
-      // The `imports` length is already checked above, so `at(-1)` will exist
-      const lastImport = imports.at(-1)!.$declaration;
+      // Append after the last import declaration, including side-effect
+      // imports (`import "a"`), which have no specifiers to anchor on.
+      const lastImport = getImportDeclarations().at(-1)!;
       const lastImportIndex = root.body.indexOf(lastImport);
       root.body.splice(
         lastImportIndex + 1,

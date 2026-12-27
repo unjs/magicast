@@ -163,7 +163,11 @@ export interface ProxifiedImportItem extends ProxyBase {
 
 export interface ImportItemInput {
   local?: string;
-  imported: string;
+  /**
+   * Name of the imported binding (`"default"` and `"*"` are also supported).
+   * Omit it to add a side-effect import (`import "from"`).
+   */
+  imported?: string;
   from: string;
 }
 
