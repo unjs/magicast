@@ -159,9 +159,15 @@ export function createProxy<T>(
           return (utils as any)[key];
         }
         const value = handler.get?.(target, key, receiver);
+        if (value !== undefined || !(key in utils)) {
+          return value;
+        }
         // Inherited members such as `toString` are only a fallback, the code may
-        // have a property with the same name
-        return value === undefined ? (utils as any)[key] : value;
+        // have a property with the same name, also with the value `undefined`
+        const keys = Array.from(handler.ownKeys?.(target) ?? []);
+        return keys.includes(key)
+          ? undefined
+          : (utils as any)[key];
       },
       set(target: any, key: string | symbol, value: any, receiver: any) {
         if (Object.hasOwn(utils, key)) {

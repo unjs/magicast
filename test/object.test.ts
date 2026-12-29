@@ -628,6 +628,20 @@ export default {
     `);
   });
 
+  it("reads undefined from keys named like inherited object members", () => {
+    const mod = parseModule(`export default { valueOf: undefined }`);
+    const config = mod.exports.default;
+    expect(config.valueOf).toBe(undefined);
+
+    config.toString = undefined;
+    (mod.exports as any).constructor = undefined;
+    expect(config.toString).toBe(undefined);
+    expect((mod.exports as any).constructor).toBe(undefined);
+
+    delete config.toString;
+    expect(typeof config.toString).toBe("function");
+  });
+
   it("can still be converted to a string", () => {
     const mod = parseModule(`export default { foo: 1 }`);
     expect(`${mod.exports.default}`).toBe("[object Object]");
