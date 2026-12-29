@@ -136,7 +136,7 @@ describe("function-calls", () => {
 
   it("keeps comments and type assertions of kept arguments when assigning $args", () => {
     const mod = parseModule(
-      `export default f(/* note */ 1, value as string, { a: 1 } satisfies A, 2n)`,
+      `export default f(/* note */ 1, value as string, { a: 1 } satisfies A, 2n, /* empty */ null, undefined as string | undefined)`,
     );
     const call = mod.exports.default;
 
@@ -145,10 +145,12 @@ describe("function-calls", () => {
       call.$args[1],
       call.$args[2],
       "2",
+      null,
+      undefined,
       true,
     ];
     expect(mod.generate().code).toBe(
-      `export default f(/* note */ 1, value as string, { a: 1 } satisfies A, "2", true);`,
+      `export default f(/* note */ 1, value as string, { a: 1 } satisfies A, "2", /* empty */ null, undefined as string | undefined, true);`,
     );
 
     call.$args = [call.$args[1], 1];

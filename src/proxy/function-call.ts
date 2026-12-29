@@ -4,6 +4,16 @@ import { MagicastError } from "../error";
 import { createProxy, literalToAst } from "./_utils";
 import { proxifyArrayElements } from "./array";
 
+function isSameLiteral(node: ASTNode, value: any): boolean {
+  if (node.type === "NullLiteral") {
+    return value === null;
+  }
+  if (node.type === "Identifier" && node.name === "undefined") {
+    return value === undefined;
+  }
+  return node.type !== "BigIntLiteral" && "value" in node && node.value === value;
+}
+
 /**
  * Converts a value to an argument. The node of an argument that is kept is used
  * again, with its comments and type assertions.
@@ -15,12 +25,7 @@ function toArgument(value: any, index: number, previous: ASTNode[]): ASTNode {
     return same;
   }
   const current = previous[index] && unwrapTypes(previous[index]);
-  if (
-    current
-    && current.type !== "BigIntLiteral"
-    && "value" in current
-    && current.value === value
-  ) {
+  if (current && isSameLiteral(current, value)) {
     return previous[index];
   }
   return ast;
