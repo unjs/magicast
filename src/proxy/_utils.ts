@@ -43,10 +43,13 @@ export function literalToAst(value: any, seen = new Set()): ASTNode {
     throw new MagicastError("Can not serialize circular reference");
   }
   seen.add(value);
-  const ast = objectToAst(value, seen);
-  // Only ancestors make a reference circular, the same value may appear again
-  seen.delete(value);
-  return ast;
+  try {
+    return objectToAst(value, seen);
+  }
+  finally {
+    // Only ancestors make a reference circular, the same value may appear again
+    seen.delete(value);
+  }
 }
 
 function objectToAst(value: any, seen: Set<any>): ASTNode {
