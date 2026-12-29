@@ -99,6 +99,10 @@ export function createImportProxy(
         return specifier.imported.value;
       },
       set imported(value) {
+        if (value === this.imported) {
+          return;
+        }
+
         if (specifier.type !== "ImportSpecifier") {
           throw new MagicastError(
             "Changing import name is not yet implemented",

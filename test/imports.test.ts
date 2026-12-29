@@ -382,4 +382,12 @@ import { type A } from "a"`);
       import { type A } from "x";"
     `);
   });
+
+  it("keeps default and namespace imports that are added again", async () => {
+    const code = `import vue from "vue";\nimport * as path from "path";`;
+    const mod = parseModule(code);
+    mod.imports.$add({ from: "vue", imported: "default", local: "vue" });
+    mod.imports.$add({ from: "path", imported: "*", local: "path" });
+    expect(await generate(mod)).toBe(code);
+  });
 });
