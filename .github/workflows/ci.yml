@@ -21,6 +21,7 @@ jobs:
       - run: pnpm install
       - run: pnpm build
       - run: pnpm lint
+      - run: pnpm typecheck
       - run: pnpm run test --coverage
       - run: pnpm run test:build
       - uses: codecov/codecov-action@v7

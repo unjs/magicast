@@ -1,4 +1,6 @@
 import { promises as fsp } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadFile, parseModule, writeFile } from "../src";
 
@@ -39,14 +41,21 @@ describe("code", () => {
       { sourceFileName: "./test/stubs/config.ts" },
     );
 
-    await writeFile(mod, "./test/stubs/config2.ts");
+    const dir = await fsp.mkdtemp(join(tmpdir(), "magicast-code-"));
+    const file = join(dir, "config2.ts");
+    try {
+      await writeFile(mod, file);
 
-    const stub = await fsp.readFile("./test/stubs/config2.ts", "utf8");
+      const stub = await fsp.readFile(file, "utf8");
 
-    expect(stub).toMatchInlineSnapshot(`
-      "export default {
-        foo: ["a"],
-      };"
-    `);
+      expect(stub).toMatchInlineSnapshot(`
+        "export default {
+          foo: ["a"],
+        };"
+      `);
+    }
+    finally {
+      await fsp.rm(dir, { recursive: true, force: true });
+    }
   });
 });

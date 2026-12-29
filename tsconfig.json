@@ -9,7 +9,8 @@
       "magicast": ["./src/index.ts"]
     },
     "strict": true,
-    "esModuleInterop": true
+    "esModuleInterop": true,
+    "skipLibCheck": true
   },
   "exclude": ["dist", "vendor"]
 }
