@@ -19,7 +19,8 @@ export type ProxifiedArray<T extends any[] = unknown[]> = {
 export type ProxifiedFunctionCall<Args extends any[] = unknown[]>
   = ProxyBase & {
     $type: "function-call";
-    $args: ProxifiedArray<Args>;
+    get $args(): ProxifiedArray<Args>;
+    set $args(value: Args | ProxifiedArray<Args>);
     $callee: string;
   };
 

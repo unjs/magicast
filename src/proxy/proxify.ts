@@ -47,12 +47,19 @@ export function proxify<T>(node: ASTNode, mod?: ProxifiedModule): Proxified<T> {
   if (node.type === "BigIntLiteral") {
     return BigInt(node.value) as any;
   }
-  if (
-    node.type === "UnaryExpression"
-    && node.operator === "-"
-    && node.argument.type === "BigIntLiteral"
-  ) {
-    return -BigInt(node.argument.value) as any;
+
+  // A negative number or bigint is parsed as a UnaryExpression over a literal
+  if (node.type === "UnaryExpression" && node.operator === "-") {
+    const arg = node.argument as any;
+    if (
+      arg.type === "NumericLiteral"
+      || (arg.type === "Literal" && (typeof arg.value === "number" || typeof arg.value === "bigint"))
+    ) {
+      return -arg.value as any;
+    }
+    if (arg.type === "BigIntLiteral") {
+      return -BigInt(arg.value) as any;
+    }
   }
 
   if (LITERALS_AST.has(node.type)) {

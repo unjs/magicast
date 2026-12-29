@@ -1,5 +1,8 @@
 import type { CodeFormatOptions } from "magicast";
-import { detectCodeFormat, generateCode, parseModule } from "magicast";
+import { promises as fsp } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { detectCodeFormat, generateCode, loadFile, parseModule, writeFile } from "magicast";
 import { addVitePlugin } from "magicast/helpers";
 import { describe, expect, it } from "vitest";
 
@@ -162,6 +165,73 @@ describe("format", () => {
     expect(detectedFormat.quote).toBe(detectCodeFormat(code).quote);
     expect(detectedFormat.quote).toBe("single");
     expect(detectedFormat.useTabs).toBe(false);
+  });
+
+  it("preserves detected code format in writeFile", async () => {
+    const dir = await fsp.mkdtemp(join(tmpdir(), "magicast-format-"));
+    const file = join(dir, "config.js");
+    try {
+      await fsp.writeFile(
+        file,
+        "import { defineConfig } from 'vite'\n\nexport default defineConfig({\n\tfoo: ['a'],\n})\n",
+      );
+      const mod = await loadFile(file);
+      mod.imports.$append({ from: "pkg", imported: "bar" });
+      mod.exports.default.$args[0].foo.push("b");
+
+      await writeFile(mod, file);
+      const written = await fsp.readFile(file, "utf8");
+
+      expect(written).toBe(generateCode(mod).code);
+      expect(written).toContain("import { bar } from 'pkg'\n");
+      expect(written).toContain("\tfoo: ['a', 'b'],");
+    }
+    finally {
+      await fsp.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps the detected format when an option is undefined", () => {
+    const mod = parseModule("export default {\n  foo: ['a'],\n}\n");
+    mod.exports.default.foo.push("b");
+
+    expect(generateCode(mod, { quote: undefined }).code).toContain("['a', 'b']");
+    expect(generateCode(mod, { quote: "double" }).code).toContain("['a', \"b\"]");
+  });
+
+  it("respects format options for a bare AST", () => {
+    const mod = parseModule("export default {}");
+    mod.exports.default.foo = "a";
+
+    expect(generateCode(mod.$ast).code).toContain("foo: \"a\"");
+    expect(
+      generateCode(mod.$ast, {
+        format: { quote: "single" },
+      }).code,
+    ).toContain("foo: 'a'");
+  });
+
+  it("respects format options in writeFile", async () => {
+    const dir = await fsp.mkdtemp(join(tmpdir(), "magicast-format-"));
+    const file = join(dir, "config.js");
+    try {
+      await fsp.writeFile(file, "export default {\n  foo: ['a'],\n}\n");
+      const mod = await loadFile(file);
+      mod.exports.default.foo.push("b");
+
+      await writeFile(mod, file, {
+        format: { quote: "double" },
+      });
+      const written = await fsp.readFile(file, "utf8");
+
+      expect(written).toContain("['a', \"b\"]");
+
+      await writeFile(mod, file, { quote: "double" });
+      expect(await fsp.readFile(file, "utf8")).toBe(written);
+    }
+    finally {
+      await fsp.rm(dir, { recursive: true, force: true });
+    }
   });
 });
 
