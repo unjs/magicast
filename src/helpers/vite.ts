@@ -1,10 +1,10 @@
+import type { CallExpression, ObjectExpression } from "@babel/types";
 import type {
   Proxified,
   ProxifiedFunctionCall,
   ProxifiedModule,
 } from "../proxy/types";
 import { builders } from "../builders";
-import { generateCode } from "../code";
 import {
   getConfigFromVariableDeclaration,
   getDefaultExportOptions,
@@ -130,34 +130,29 @@ function insertPluginIntoVariableDeclarationConfig(
 
   if (declaration.init) {
     if (declaration.init.type === "ObjectExpression") {
-      // @ts-expect-error this works despite the type error because of recast
-      declaration.init = generateCode(configObject).code;
+      declaration.init = configObject!.$ast as ObjectExpression;
     }
     else if (
       declaration.init.type === "CallExpression"
       && declaration.init.callee.type === "Identifier"
     ) {
-      // @ts-expect-error this works despite the type error because of recast
-      declaration.init = generateCode(
-        builders.functionCall(declaration.init.callee.name, configObject),
-      ).code;
+      declaration.init = builders.functionCall(
+        declaration.init.callee.name,
+        configObject,
+      ).$ast as CallExpression;
     }
     else if (declaration.init.type === "TSSatisfiesExpression") {
       if (declaration.init.expression.type === "ObjectExpression") {
-        // @ts-expect-error this works despite the type error because of recast
-        declaration.init.expression = generateCode(configObject).code;
+        declaration.init.expression = configObject!.$ast as ObjectExpression;
       }
       if (
         declaration.init.expression.type === "CallExpression"
         && declaration.init.expression.callee.type === "Identifier"
       ) {
-        // @ts-expect-error this works despite the type error because of recast
-        declaration.init.expression = generateCode(
-          builders.functionCall(
-            declaration.init.expression.callee.name,
-            configObject,
-          ),
-        ).code;
+        declaration.init.expression = builders.functionCall(
+          declaration.init.expression.callee.name,
+          configObject,
+        ).$ast as CallExpression;
       }
     }
   }
