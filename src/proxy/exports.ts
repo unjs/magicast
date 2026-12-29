@@ -1,10 +1,16 @@
-import type { Program } from "@babel/types";
+import type { Program, VariableDeclaration } from "@babel/types";
 import type { ProxifiedModule } from "./types";
 import * as recast from "recast";
 import { createProxy, literalToAst } from "./_utils";
 import { proxify } from "./proxify";
 
 const b = recast.types.builders;
+
+function findDeclarator(declaration: VariableDeclaration, name: string) {
+  return declaration.declarations.find(
+    d => "name" in d.id && d.id.name === name,
+  );
+}
 
 export function createExportsProxy(root: Program, mod: ProxifiedModule) {
   const findExport = (key: string) => {
@@ -21,8 +27,8 @@ export function createExportsProxy(root: Program, mod: ProxifiedModule) {
         if (n.declaration) {
           // `export const greet = 'hi'`
           if (n.declaration.type === "VariableDeclaration") {
-            const dec = n.declaration.declarations[0];
-            if ("name" in dec.id && dec.id.name === key) {
+            const dec = findDeclarator(n.declaration, key);
+            if (dec) {
               return dec.init as any;
             }
           }
@@ -66,8 +72,8 @@ export function createExportsProxy(root: Program, mod: ProxifiedModule) {
         }
         if (n.declaration) {
           if (n.declaration.type === "VariableDeclaration") {
-            const dec = n.declaration.declarations[0];
-            if ("name" in dec.id && dec.id.name === key) {
+            const dec = findDeclarator(n.declaration, key);
+            if (dec) {
               dec.init = node;
               return;
             }
@@ -159,9 +165,15 @@ export function createExportsProxy(root: Program, mod: ProxifiedModule) {
             }
             if (n.declaration) {
               if (n.declaration.type === "VariableDeclaration") {
-                const dec = n.declaration.declarations[0];
-                if ("name" in dec.id && dec.id.name === prop) {
-                  root.body.splice(i, 1);
+                const { declarations } = n.declaration;
+                const dec = findDeclarator(n.declaration, prop as string);
+                if (dec) {
+                  if (declarations.length > 1) {
+                    declarations.splice(declarations.indexOf(dec), 1);
+                  }
+                  else {
+                    root.body.splice(i, 1);
+                  }
                   return true;
                 }
               }

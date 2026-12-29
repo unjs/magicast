@@ -91,4 +91,20 @@ describe("exports", () => {
       });"
     `);
   });
+
+  it("export const with more than one variable", async () => {
+    const mod = parseModule(`export const a = 1, b = 2, c = 3;`);
+
+    expect(mod.exports.b).toBe(2);
+
+    mod.exports.b = 4;
+    expect(await generate(mod)).toBe(`export const a = 1,\n  b = 4,\n  c = 3;`);
+
+    delete mod.exports.a;
+    delete mod.exports.c;
+    expect(await generate(mod)).toBe(`export const b = 4;`);
+
+    delete mod.exports.b;
+    expect(await generate(mod)).toBe("");
+  });
 });
