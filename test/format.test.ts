@@ -252,3 +252,45 @@ it.each([undefined, 4])("preserves tab indentation with tabWidth %s", (tabWidth)
   }).code;
   expect(code).toContain("\n\tplugins: [vue({\n\t\towo: true\n\t})]");
 });
+
+describe("multi-line template literals", () => {
+  // The text after a newline in a template literal is part of the string's
+  // value, so it must not be reindented along with the code around it.
+  it.each([
+    ["an object that starts on one line", "export default { banner: `a\nb` }\n"],
+    ["unindented properties", "export default {\nbanner: `a\n  b\n`,\n}\n"],
+    ["an array", "export default { list: [`a\nb`] }\n"],
+    ["a function body", "export default { banner() {\n  return `a\nb`\n} }\n"],
+    ["a tagged template", "export default { banner: css`a\n  b\nc` }\n"],
+    ["a function call", "export default defineConfig({ banner: `a\nb` })\n"],
+  ])("keeps the text when adding a property to %s", (_, code) => {
+    const template = code.match(/`[^`]*`/)![0];
+    const mod = parseModule(code);
+    const config = mod.exports.default.$type === "function-call"
+      ? mod.exports.default.$args[0]
+      : mod.exports.default;
+    config.extra = true;
+
+    const generated = generateCode(mod).code;
+    expect(generated).toContain("extra: true");
+    expect(generated).toContain(template);
+  });
+
+  it("still reindents the code after a template literal", () => {
+    const mod = parseModule("export default { banner: `a\nb`, nested: {\n  foo: 1\n} }\n");
+    mod.exports.default.extra = true;
+
+    expect(generateCode(mod).code).toMatchInlineSnapshot(`
+      "export default {
+        banner: \`a
+      b\`,
+
+        nested: {
+          foo: 1
+        },
+
+        extra: true
+      };"
+    `);
+  });
+});
