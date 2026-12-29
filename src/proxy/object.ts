@@ -171,16 +171,19 @@ export function proxifyObject<T extends object>(
         if (typeof key !== "string") {
           key = String(key);
         }
-        const index = node.properties.findIndex(p => getPropName(p) === key);
-        if (index !== -1) {
-          node.properties.splice(index, 1);
+        // A getter and a setter share one name
+        for (let i = node.properties.length - 1; i >= 0; i--) {
+          if (getPropName(node.properties[i]) === key) {
+            node.properties.splice(i, 1);
+          }
         }
         return true;
       },
       ownKeys() {
-        return node.properties
+        const names = node.properties
           .map(p => getPropName(p))
           .filter(name => name !== undefined) as string[];
+        return Array.from(new Set(names));
       },
       getOwnPropertyDescriptor(target, key) {
         if (

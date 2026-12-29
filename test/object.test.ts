@@ -601,4 +601,16 @@ export default {
     expect(reparsed.exports.default.large).toBe(9007199254740993n);
     expect(reparsed.exports.default.neg).toBe(-42n);
   });
+
+  it("object with a getter and a setter of the same name", async () => {
+    const mod = parseModule(
+      `export default { get foo() { return 1 }, set foo(v) {}, bar: 2 }`,
+    );
+
+    expect(Object.keys(mod.exports.default)).toEqual(["foo", "bar"]);
+
+    delete mod.exports.default.foo;
+    expect("foo" in mod.exports.default).toBe(false);
+    expect(Object.keys(mod.exports.default)).toEqual(["bar"]);
+  });
 });
