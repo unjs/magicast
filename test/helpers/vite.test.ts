@@ -341,4 +341,18 @@ export default defineConfig({
       });"
     `);
   });
+
+  it.each([
+    "defineConfig({ plugins: [] })",
+    "{ plugins: [] }",
+    "{ plugins: [] } satisfies UserConfig",
+    "defineConfig({ plugins: [] }) satisfies UserConfig",
+  ])("adds two plugins to a config variable: %s", async (config) => {
+    const mod = parseModule(`const config = ${config};\nexport default config;`);
+
+    addVitePlugin(mod, { from: "a", constructor: "a" });
+    addVitePlugin(mod, { from: "b", constructor: "b" });
+
+    expect(await generate(mod)).toMatch(/plugins: \[\s*a\(\),\s*b\(\),?\s*\]/);
+  });
 });
