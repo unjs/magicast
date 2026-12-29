@@ -294,20 +294,58 @@ export default defineConfig({})`);
   it("does not duplicate a side-effect import", async () => {
     const mod = parseModule(`import "a.css"
 import { foo } from "b"
-import type { Bar } from "c"`);
+import type { Bar } from "c"
+import type {} from "d"
+import { type Baz } from "e"
+import { type Qux, quux } from "f"`);
 
-    // Already a side-effect import, and "b" is already evaluated by the
-    // value import, so both are no-ops. The type-only import of "c"
-    // does not evaluate it, so the side-effect import is still added.
+    // Already a side-effect import ("a.css"), or evaluated by a value import
+    // ("b" and "f"), so those are no-ops. Type-only forms ("c", "d", "e")
+    // do not evaluate their module, so the side-effect import is still added.
     mod.imports.$add({ from: "a.css" });
     mod.imports.$append({ from: "b" });
     mod.imports.$append({ from: "c" });
+    mod.imports.$append({ from: "d" });
+    mod.imports.$append({ from: "e" });
+    mod.imports.$append({ from: "f" });
 
     expect(await generate(mod)).toMatchInlineSnapshot(`
       "import "a.css";
       import { foo } from "b";
       import type { Bar } from "c";
-      import "c";"
+      import type {} from "d";
+      import { type Baz } from "e";
+      import { type Qux, quux } from "f";
+      import "c";
+      import "d";
+      import "e";"
+    `);
+  });
+
+  it("rejects side-effect imports with a local binding", async () => {
+    const mod = parseModule(`export default {}`);
+
+    expect(() => {
+      // @ts-expect-error local is disallowed when `imported` is omitted
+      mod.imports.$prepend({ from: "a.css", local: "foo" });
+    }).toThrow(/Side-effect imports cannot have a local binding/);
+
+    expect(() => {
+      // @ts-expect-error assigning a side-effect import via property key is disallowed
+      mod.imports.foo = { from: "a.css" };
+    }).toThrow(/Side-effect imports cannot have a local binding/);
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`"export default {};"`);
+  });
+
+  it("appends side-effect imports when no imports exist yet", async () => {
+    const mod = parseModule(`export default {}`);
+
+    mod.imports.$append({ from: "a.css" });
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "import "a.css";
+      export default {};"
     `);
   });
 
