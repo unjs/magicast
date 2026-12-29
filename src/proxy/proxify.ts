@@ -43,14 +43,22 @@ export function proxify<T>(node: ASTNode, mod?: ProxifiedModule): Proxified<T> {
     return null as any;
   }
 
-  // A negative number is parsed as a UnaryExpression over a numeric literal
+  // Babel's BigIntLiteral stores `value` as a string
+  if (node.type === "BigIntLiteral") {
+    return BigInt(node.value) as any;
+  }
+
+  // A negative number or bigint is parsed as a UnaryExpression over a literal
   if (node.type === "UnaryExpression" && node.operator === "-") {
     const arg = node.argument as any;
     if (
       arg.type === "NumericLiteral"
-      || (arg.type === "Literal" && typeof arg.value === "number")
+      || (arg.type === "Literal" && (typeof arg.value === "number" || typeof arg.value === "bigint"))
     ) {
       return -arg.value as any;
+    }
+    if (arg.type === "BigIntLiteral") {
+      return -BigInt(arg.value) as any;
     }
   }
 
