@@ -162,11 +162,23 @@ export interface ProxifiedImportItem extends ProxyBase {
   from: string;
 }
 
-export interface ImportItemInput {
-  local?: string;
-  imported: string;
-  from: string;
-}
+export type ImportItemInput
+  = | {
+    local?: string;
+    /**
+     * Name of the imported binding (`"default"` and `"*"` are also supported).
+     */
+    imported: string;
+    from: string;
+  }
+  | {
+    local?: undefined;
+    /**
+     * Omit `imported` to add a side-effect import (`import "from"`).
+     */
+    imported?: undefined;
+    from: string;
+  };
 
 export type ProxifiedValue
   = | ProxifiedArray

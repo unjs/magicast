@@ -193,14 +193,75 @@ export function createImportsProxy(
     return imports;
   };
 
+  const getImportDeclarations = () =>
+    root.body.filter(
+      (n): n is ImportDeclaration => n.type === "ImportDeclaration",
+    );
+
+  const insertImportDeclaration = (
+    declaration: ImportDeclaration,
+    order: "prepend" | "append",
+    declarations?: ImportDeclaration[],
+  ) => {
+    if (order === "prepend") {
+      root.body.unshift(declaration);
+      return;
+    }
+    const lastImport = (declarations ?? getImportDeclarations()).at(-1);
+    if (!lastImport) {
+      root.body.unshift(declaration);
+    }
+    else {
+      // Append after the last import declaration, including side-effect
+      // imports (`import "a"`), which have no specifiers to anchor on.
+      root.body.splice(root.body.indexOf(lastImport) + 1, 0, declaration);
+    }
+  };
+
+  // Add a side-effect import (`import "from"`), e.g. for CSS files.
+  // No-op when the module is already imported for its side effects:
+  // an existing side-effect import, or any value import from the same
+  // source, already evaluates it. Type-only imports do not.
+  const addSideEffectImport = (from: string, order: "prepend" | "append") => {
+    const declarations = getImportDeclarations();
+    const alreadyImported = declarations.some(
+      d =>
+        d.source.value === from
+        && (d.importKind ?? "value") !== "type"
+        && (
+          d.specifiers.length === 0
+          || d.specifiers.some(
+            s => s.type !== "ImportSpecifier" || (s.importKind ?? "value") !== "type",
+          )
+        ),
+    );
+    if (alreadyImported) {
+      return true;
+    }
+    insertImportDeclaration(
+      b.importDeclaration([], b.stringLiteral(from)) as any,
+      order,
+      declarations,
+    );
+    return true;
+  };
+
   const updateImport = (
-    key: string,
+    key: string | undefined,
     value: ImportItemInput,
     order: "prepend" | "append",
   ) => {
+    if (!value.imported) {
+      if (key !== undefined || value.local !== undefined) {
+        throw new MagicastError(
+          "Side-effect imports cannot have a local binding; omit `local` or use `$prepend`/`$append`",
+        );
+      }
+      return addSideEffectImport(value.from, order);
+    }
     const imports = getAllImports();
     const item = imports.find(i => i.local === key);
-    const local = value.local || key;
+    const local = value.local || key || value.imported;
     if (item) {
       item.imported = value.imported;
       item.local = local;
@@ -225,19 +286,10 @@ export function createImportsProxy(
     if (declaration) {
       addSpecifier(declaration, specifier);
     }
-    else if (order === "prepend" || imports.length === 0) {
-      root.body.unshift(
-        b.importDeclaration([specifier], b.stringLiteral(value.from)) as any,
-      );
-    }
     else {
-      // The `imports` length is already checked above, so `at(-1)` will exist
-      const lastImport = imports.at(-1)!.$declaration;
-      const lastImportIndex = root.body.indexOf(lastImport);
-      root.body.splice(
-        lastImportIndex + 1,
-        0,
+      insertImportDeclaration(
         b.importDeclaration([specifier], b.stringLiteral(value.from)) as any,
+        order,
       );
     }
     return true;
@@ -262,13 +314,13 @@ export function createImportsProxy(
     {
       $type: "imports",
       $add(item: ImportItemInput) {
-        updateImport(item.local || item.imported, item, "prepend");
+        updateImport(item.local || item.imported || undefined, item, "prepend");
       },
       $prepend(item: ImportItemInput) {
-        updateImport(item.local || item.imported, item, "prepend");
+        updateImport(item.local || item.imported || undefined, item, "prepend");
       },
       $append(item: ImportItemInput) {
-        updateImport(item.local || item.imported, item, "append");
+        updateImport(item.local || item.imported || undefined, item, "append");
       },
       get $items() {
         return getAllImports();
