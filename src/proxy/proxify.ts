@@ -43,13 +43,15 @@ export function proxify<T>(node: ASTNode, mod?: ProxifiedModule): Proxified<T> {
     return null as any;
   }
 
-  // A negative number is parsed as a minus sign and a NumericLiteral
-  if (
-    node.type === "UnaryExpression"
-    && node.operator === "-"
-    && node.argument.type === "NumericLiteral"
-  ) {
-    return -node.argument.value as any;
+  // A negative number is parsed as a UnaryExpression over a numeric literal
+  if (node.type === "UnaryExpression" && node.operator === "-") {
+    const arg = node.argument as any;
+    if (
+      arg.type === "NumericLiteral"
+      || (arg.type === "Literal" && typeof arg.value === "number")
+    ) {
+      return -arg.value as any;
+    }
   }
 
   if (LITERALS_AST.has(node.type)) {
