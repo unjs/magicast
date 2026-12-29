@@ -601,4 +601,35 @@ export default {
     expect(reparsed.exports.default.large).toBe(9007199254740993n);
     expect(reparsed.exports.default.neg).toBe(-42n);
   });
+
+  it("supports keys named like inherited object members", async () => {
+    const mod = parseModule(
+      `export default { "toString": 1, valueOf: null, foo: 2 }`,
+    );
+    const config = mod.exports.default;
+
+    expect(config.toString).toBe(1);
+    expect(config.valueOf).toBe(null);
+
+    config.toString = 3;
+    config.constructor = "added";
+    (mod.exports as any).hasOwnProperty = 4;
+
+    expect(config.toString).toBe(3);
+    expect(config.constructor).toBe("added");
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "export default {
+        toString: 3,
+        valueOf: null,
+        foo: 2,
+        constructor: "added",
+      };
+      export const hasOwnProperty = 4;"
+    `);
+  });
+
+  it("can still be converted to a string", () => {
+    const mod = parseModule(`export default { foo: 1 }`);
+    expect(`${mod.exports.default}`).toBe("[object Object]");
+  });
 });
