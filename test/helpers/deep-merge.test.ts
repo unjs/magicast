@@ -27,4 +27,25 @@ describe("deepMergeObject", () => {
     deepMergeObject(proxifiedObject, sourceWithUndefined);
     expect(proxifiedObject.b).toBeUndefined();
   });
+
+  it("should replace a RegExp, Date, Map or Set", () => {
+    const mod = parseModule(
+      `export default { a: /old/, b: [/old/], c: {}, d: {}, e: {} }`,
+    );
+
+    deepMergeObject(mod.exports.default, {
+      a: /new/i,
+      b: [/new/i],
+      c: new Date(0),
+      d: new Map(),
+      e: new Set([1]),
+    });
+
+    const { code } = mod.generate();
+    expect(code).toContain("a: /new/i");
+    expect(code).toContain("b: [/new/i]");
+    expect(code).toContain("c: new Date(");
+    expect(code).toContain("d: new Map(");
+    expect(code).toContain("e: new Set(");
+  });
 });
