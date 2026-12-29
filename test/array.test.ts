@@ -242,6 +242,9 @@ describe("array", () => {
     expect(0 in arr).toBe(true);
     expect(1 in arr).toBe(false);
     expect(3 in arr).toBe(false);
+    expect("" in arr).toBe(false);
+    expect("00" in arr).toBe(false);
+    expect("-0" in arr).toBe(false);
     expect("length" in arr).toBe(true);
     expect("push" in arr).toBe(true);
 
@@ -259,6 +262,15 @@ describe("array", () => {
     mod.exports.default.length = 2;
     expect(await generate(mod)).toMatchInlineSnapshot(
       `"export default [1, 2];"`,
+    );
+
+    mod.exports.default.length = 4;
+    expect(mod.exports.default.length).toBe(4);
+    expect(2 in mod.exports.default).toBe(false);
+    expect(3 in mod.exports.default).toBe(false);
+    expect(Object.keys(mod.exports.default)).toEqual(["0", "1"]);
+    expect(await generate(mod)).toMatchInlineSnapshot(
+      `"export default [1, 2, , ,];"`,
     );
 
     mod.exports.default.length = 0;

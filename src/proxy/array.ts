@@ -204,7 +204,11 @@ export function proxifyArrayElements<T extends any[]>(
         return Reflect.set(target, key, value, receiver);
       }
       if (key === "length") {
+        const previousLength = elements.length;
         elements.length = value;
+        for (let i = previousLength; i < elements.length; i++) {
+          elements[i] = null as any;
+        }
         return true;
       }
       const index = +key;
@@ -228,9 +232,9 @@ export function proxifyArrayElements<T extends any[]>(
     // Native methods such as `some`, `indexOf`, `slice` and `sort` skip every
     // index that is not reported here
     has(target, key) {
-      if (typeof key !== "symbol") {
+      if (typeof key === "string") {
         const index = +key;
-        if (!Number.isNaN(index)) {
+        if (Number.isInteger(index) && index >= 0 && String(index) === key) {
           return elements[index] != null;
         }
       }
