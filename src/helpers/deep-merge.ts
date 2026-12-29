@@ -1,5 +1,14 @@
 import type { Proxified } from "../types";
 
+// These have no enumerable keys to merge, so they are assigned as a whole
+function isMergeable(value: any) {
+  return (
+    typeof value === "object"
+    && value !== null
+    && ![RegExp, Date, Map, Set].some(type => value instanceof type)
+  );
+}
+
 export function deepMergeObject(magicast: Proxified<any>, object: any) {
   if (typeof object === "object" && object !== null) {
     for (const key in object) {
@@ -11,12 +20,7 @@ export function deepMergeObject(magicast: Proxified<any>, object: any) {
         continue;
       }
 
-      if (
-        typeof magicastValue === "object"
-        && magicastValue !== null
-        && typeof objectValue === "object"
-        && objectValue !== null
-      ) {
+      if (isMergeable(magicastValue) && isMergeable(objectValue)) {
         deepMergeObject(magicastValue, objectValue);
       }
       else {
