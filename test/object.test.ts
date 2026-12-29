@@ -1,3 +1,4 @@
+import { parse as babelParse } from "@babel/parser";
 import { describe, expect, it } from "vitest";
 import { generateCode, parseModule } from "../src";
 import { deepMergeObject } from "../src/helpers/deep-merge";
@@ -374,6 +375,52 @@ export default {
     expect(config.missing).toBeUndefined();
     expect(config.list[0]).toBeNull();
     expect({ ...config.list }).toEqual({ 0: null, 1: 1 });
+  });
+
+  it("object property with negative number", async () => {
+    const mod = parseModule(
+      `export default { zIndex: -1, offset: { x: -0.5 }, list: [1, -2] }`,
+    );
+    const config = mod.exports.default;
+
+    expect(config.zIndex).toBe(-1);
+    expect([...config.list]).toEqual([1, -2]);
+    expect(JSON.stringify(config)).toBe(
+      `{"zIndex":-1,"offset":{"x":-0.5},"list":[1,-2]}`,
+    );
+
+    config.zIndex -= 1;
+
+    expect(await generate(mod)).toMatchInlineSnapshot(
+      `"export default { zIndex: -2, offset: { x: -0.5 }, list: [1, -2] };"`,
+    );
+
+    // Custom ESTree parser emits Literal instead of NumericLiteral
+    const estreeMod = parseModule(
+      `export default { zIndex: -1, invalid: -"1" }`,
+      {
+        parser: {
+          parse: (src: string) => babelParse(src, {
+            sourceType: "module",
+            tokens: true,
+            plugins: ["estree"],
+          }),
+        },
+      },
+    );
+    expect(estreeMod.exports.default.zIndex).toBe(-1);
+    expect(() => estreeMod.exports.default.invalid).toThrow(
+      `Casting "UnaryExpression" is not supported`,
+    );
+
+    // Non-numeric unary expressions still throw
+    const nonNumeric = parseModule(`export default { a: -foo, b: !true }`);
+    expect(() => nonNumeric.exports.default.a).toThrow(
+      `Casting "UnaryExpression" is not supported`,
+    );
+    expect(() => nonNumeric.exports.default.b).toThrow(
+      `Casting "UnaryExpression" is not supported`,
+    );
   });
 
   it("proxified array should be an array", async () => {
