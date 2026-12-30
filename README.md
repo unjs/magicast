@@ -133,6 +133,17 @@ const options = (mod.exports.default.list = builders.functionCall(
 console.log(generateCode(mod).code); // export default { list: create([1, 2, 3]) }
 ```
 
+### Inserting statements
+
+Use `$prepend` and `$append` to insert complete statements at the start or end of the module body. Existing directives stay first. The inserted code must parse on its own and cannot include a shebang or a directive prologue.
+
+```ts
+const mod = parseModule("export default {}");
+mod.$prepend("const value = 1;");
+mod.$append("export const next = value + 1;");
+console.log(mod.generate().code);
+```
+
 ## Notes
 
 As JavaScript is a very dynamic language, you should be aware that Magicast's convention **CAN NOT cover all possible cases**. Magicast serves as a simple and maintainable interface to update static-ish JavaScript code. When interacting with Magicast node, be aware that every option might have chance to throw an error depending on the input code. We recommend to always wrap the code in a `try/catch` block (even better to do some defensive coding), for example:

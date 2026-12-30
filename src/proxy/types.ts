@@ -141,6 +141,8 @@ export type ProxifiedModule<T extends object = Record<string, any>>
     exports: ProxifiedObject<T>;
     imports: ProxifiedImportsMap;
     generate: (options?: GenerateOptions) => { code: string; map?: any };
+    $prepend: (code: string) => void;
+    $append: (code: string) => void;
   };
 
 export type ProxifiedImportsMap = Record<string, ProxifiedImportItem>
