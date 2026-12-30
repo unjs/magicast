@@ -158,6 +158,16 @@ async function updateConfig() {
 }
 ```
 
+### Reading re-exports
+
+`mod.$reexports` lists re-exports in source order. Each entry records the module specifier (`from`), the original name (`imported`) and the public name (`exported`). A wildcard is represented by `"*"`. Re-exports do not create local import bindings.
+
+```ts
+const mod = parseModule('export { default as Button } from "./button";');
+console.log(mod.$reexports);
+// [{ from: "./button", imported: "default", exported: "Button" }]
+```
+
 ## Browser / Worker Support
 
 The main export of `magicast` contains filesystem utilities. If you want to use it in a browser or worker, import from `magicast/core` instead.
