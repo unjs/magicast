@@ -16,6 +16,10 @@ export function deepMergeObject(magicast: Proxified<any>, object: any) {
         && magicastValue !== null
         && typeof objectValue === "object"
         && objectValue !== null
+        // An array replacing an object (or vice versa) is a type change,
+        // not a merge: recursing would keep the old shape and write the
+        // new value's keys into it (e.g. `{ x: 1, "0": 9 }`).
+        && Array.isArray(magicastValue) === Array.isArray(objectValue)
       ) {
         deepMergeObject(magicastValue, objectValue);
       }
