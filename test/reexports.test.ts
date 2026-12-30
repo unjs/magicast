@@ -1,3 +1,4 @@
+import { parse } from "@babel/parser";
 import { parseModule } from "magicast";
 import { expect, it } from "vitest";
 
@@ -23,4 +24,22 @@ it("indexes re-exports in source order without introducing local bindings", () =
   ]);
   expect(Object.keys(mod.imports)).toEqual([]);
   expect(Object.keys(mod)).toEqual(["imports", "exports", "generate"]);
+});
+
+it("reads namespace exports with an ESTree parser", () => {
+  const mod = parseModule("export * as ns from 'm'; export * from 'other';", {
+    parser: {
+      parse(code: string) {
+        return parse(code, {
+          sourceType: "module",
+          plugins: ["estree"],
+          tokens: true,
+        });
+      },
+    },
+  });
+  expect(mod.$reexports).toEqual([
+    { from: "m", imported: "*", exported: "ns" },
+    { from: "other", imported: "*", exported: "*" },
+  ]);
 });
