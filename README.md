@@ -135,7 +135,7 @@ console.log(generateCode(mod).code); // export default { list: create([1, 2, 3])
 
 ### Inserting statements
 
-Use `$prepend` and `$append` to insert complete statements at the start or end of the module body. Existing directives stay first. The inserted code must parse on its own and cannot include a shebang or a directive prologue.
+Use `$prepend` and `$append` to insert complete statements at the start or end of the module body. An existing shebang and directives stay at the top. The inserted code must parse on its own. A shebang, a directive prologue or a comment without a statement will throw.
 
 ```ts
 const mod = parseModule("export default {}");

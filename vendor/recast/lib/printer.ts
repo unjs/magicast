@@ -246,15 +246,26 @@ function genericPrintNoParens(path: any, options: any, print: any) {
       return path.call(print, "program");
 
     case "Program":
+      if (n.interpreter) {
+        const interpreter = path.call(print, "interpreter");
+        parts.push(interpreter);
+        // The original shebang text can be reused without its line break.
+        if (interpreter.lastPos().column !== 0) {
+          parts.push("\n");
+        }
+      }
+
       // Babel 6
       if (n.directives) {
         path.each(function (childPath: any) {
-          parts.push(print(childPath), ";\n");
+          // Terminate the directive before printing any trailing comments.
+          const directive = printComments(childPath, (p: any) =>
+            p.getValue().type === "Directive"
+              ? concat([p.call(print, "value"), ";"])
+              : print(p),
+          );
+          parts.push(directive, "\n");
         }, "directives");
-      }
-
-      if (n.interpreter) {
-        parts.push(path.call(print, "interpreter"));
       }
 
       parts.push(
@@ -519,7 +530,7 @@ function genericPrintNoParens(path: any, options: any, print: any) {
       return path.call(print, "id");
 
     case "TSExportAssignment":
-      return concat(["export = ", path.call(print, "expression")]);
+      return concat(["export = ", path.call(print, "expression"), ";"]);
 
     case "ExportDeclaration":
     case "ExportDefaultDeclaration":

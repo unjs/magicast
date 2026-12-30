@@ -40,3 +40,53 @@ it("keeps semicolon-free statements from joining at either boundary", () => {
     "ExpressionStatement",
   ]);
 });
+
+it.each(["$prepend", "$append"] as const)("keeps a shebang before directives with %s", (method) => {
+  const mod = parseModule("#!/usr/bin/env node\n\"use strict\";\nmain()");
+  mod[method]("const n = 1;");
+  const code = mod.generate().code;
+  expect(code.split(/\r?\n/)[0]).toBe("#!/usr/bin/env node");
+  const ast = parseModule(code).$ast;
+  if (ast.type !== "Program") {
+    throw new Error("Expected a program");
+  }
+  expect(ast.directives[0].value.value).toBe("use strict");
+  expect(ast.body).toHaveLength(2);
+});
+
+it("rejects comment-only snippets before modifying the module", () => {
+  const mod = parseModule("main()");
+  expect(() => mod.$prepend("/* eslint-disable */")).toThrow(/statement/i);
+  expect(() => mod.$append("// comment")).toThrow(/statement/i);
+  expect(mod.generate().code).toBe("main()");
+});
+
+it("separates TypeScript export assignments from following expressions", () => {
+  const left = parseModule("export = a;");
+  left.$append("[1].map(f)");
+  const right = parseModule("[1].map(f)");
+  right.$prepend("export = a");
+  for (const mod of [left, right]) {
+    const ast = parseModule(mod.generate().code).$ast;
+    if (ast.type !== "Program") {
+      throw new Error("Expected a program");
+    }
+    expect(ast.body.map(node => node.type)).toEqual([
+      "TSExportAssignment",
+      "ExpressionStatement",
+    ]);
+  }
+});
+
+it("keeps a trailing directive comment without adding an empty statement", () => {
+  const mod = parseModule("\"use strict\"; /* keep */");
+  mod.$append("[1].map(f)");
+  const code = mod.generate().code;
+  expect(code).toContain("/* keep */");
+  const ast = parseModule(code).$ast;
+  if (ast.type !== "Program") {
+    throw new Error("Expected a program");
+  }
+  expect(ast.directives).toHaveLength(1);
+  expect(ast.body.map(node => node.type)).toEqual(["ExpressionStatement"]);
+});

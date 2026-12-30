@@ -31,12 +31,12 @@ export function proxifyModule<T extends object>(
   util.exports = createExportsProxy(root, mod) as any;
   util.imports = createImportsProxy(root, mod) as any;
   util.generate = options => generateCode(mod, options);
-  util.$prepend = code => {
+  util.$prepend = (code) => {
     const statements = parseStatements(code);
     separateStatements(statements, root.body);
     root.body.unshift(...statements);
   };
-  util.$append = code => {
+  util.$append = (code) => {
     const statements = parseStatements(code);
     separateStatements(root.body, statements);
     root.body.push(...statements);
@@ -46,9 +46,14 @@ export function proxifyModule<T extends object>(
 }
 
 function parseStatements(code: string) {
-  const fragment: ParsedFileNode = parse(code, { parser: getBabelParser() });
+  const fragment: ParsedFileNode = parse(code, {
+    parser: getBabelParser(),
+  });
   if (fragment.program.interpreter || fragment.program.directives.length) {
     throw new MagicastError("Expected statements, not a shebang or directive");
+  }
+  if (!fragment.program.body.length && code.trim()) {
+    throw new MagicastError("Expected a statement, received only comments");
   }
   // The fragment's leading and trailing whitespace belongs to another file.
   // Let Recast separate the new statements from their new neighbours.
