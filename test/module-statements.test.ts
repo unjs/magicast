@@ -123,3 +123,20 @@ it("separates expressions from unbraced control statements", () => {
     }
   }
 });
+
+it("preserves the semicolon in an empty control body", () => {
+  const left = parseModule("if (a) label:;");
+  left.$append("bar()");
+  const right = parseModule("bar()");
+  right.$prepend("if (a) label:;");
+  for (const mod of [left, right]) {
+    const ast = parseModule(mod.generate().code).$ast;
+    if (ast.type !== "Program") {
+      throw new Error("Expected a program");
+    }
+    expect(ast.body.map(node => node.type)).toEqual([
+      "IfStatement",
+      "ExpressionStatement",
+    ]);
+  }
+});

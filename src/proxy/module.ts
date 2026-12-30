@@ -87,8 +87,12 @@ function separateStatements(left: Body, right: Body) {
       case "LabeledStatement":
         last = last.body;
         break;
+      case "BlockStatement":
+      case "EmptyStatement":
+        // In an empty control body, the semicolon is the body itself.
+        return;
       default:
-        if (last.type !== "BlockStatement" && "original" in last) {
+        if ("original" in last) {
           last.original = null;
         }
         return;
