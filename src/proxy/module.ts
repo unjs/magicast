@@ -5,6 +5,7 @@ import { MagicastError } from "../error";
 import { createProxy } from "./_utils";
 import { createExportsProxy } from "./exports";
 import { createImportsProxy } from "./imports";
+import { getReexports } from "./reexports";
 
 export function proxifyModule<T extends object>(
   ast: ParsedFileNode,
@@ -18,6 +19,9 @@ export function proxifyModule<T extends object>(
   const util = {
     $code: code,
     $type: "module",
+    get $reexports() {
+      return getReexports(root);
+    },
   } as ProxifiedModule<T>;
 
   const mod = createProxy(root, util, {

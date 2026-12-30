@@ -138,10 +138,17 @@ export type ProxifiedModule<T extends object = Record<string, any>>
   = ProxyBase & {
     $type: "module";
     $code: string;
+    readonly $reexports: readonly ReexportItem[];
     exports: ProxifiedObject<T>;
     imports: ProxifiedImportsMap;
     generate: (options?: GenerateOptions) => { code: string; map?: any };
   };
+
+export interface ReexportItem {
+  from: string;
+  imported: string;
+  exported: string;
+}
 
 export type ProxifiedImportsMap = Record<string, ProxifiedImportItem>
   & ProxyBase & {
