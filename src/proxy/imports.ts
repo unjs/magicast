@@ -99,10 +99,6 @@ export function createImportProxy(
         return specifier.imported.value;
       },
       set imported(value) {
-        if (value === this.imported) {
-          return;
-        }
-
         if (specifier.type !== "ImportSpecifier") {
           throw new MagicastError(
             "Changing import name is not yet implemented",
@@ -267,6 +263,15 @@ export function createImportsProxy(
     const item = imports.find(i => i.local === key);
     const local = value.local || key || value.imported;
     if (item) {
+      const isTypeOnly = item.$declaration.importKind === "type";
+      if (
+        !isTypeOnly
+        && item.imported === value.imported
+        && item.local === local
+        && item.from === value.from
+      ) {
+        return true;
+      }
       item.imported = value.imported;
       item.local = local;
       item.from = value.from;

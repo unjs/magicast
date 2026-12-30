@@ -390,4 +390,17 @@ import { type A } from "a"`);
     mod.imports.$add({ from: "path", imported: "*", local: "path" });
     expect(await generate(mod)).toBe(code);
   });
+
+  it("does not reuse a default import of another module or a type import", async () => {
+    for (const code of [
+      `import plugin from "pkg-a";`,
+      `import type plugin from "pkg-b";`,
+    ]) {
+      const mod = parseModule(code);
+      expect(() =>
+        mod.imports.$add({ from: "pkg-b", imported: "default", local: "plugin" }),
+      ).toThrow("Changing import name is not yet implemented");
+      expect(await generate(mod)).toBe(code);
+    }
+  });
 });
