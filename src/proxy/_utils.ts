@@ -29,6 +29,15 @@ export function isValidPropName(name: string) {
 
 const PROXY_KEY = "__magicast_proxy";
 
+// Nodes returned by `builders.literal()`, which can be used as values again
+const literalNodes = new WeakSet<ASTNode>();
+
+export function createLiteral(value: any): ASTNode {
+  const node = literalToAst(value);
+  literalNodes.add(node);
+  return node;
+}
+
 export function literalToAst(value: any, seen = new Set()): ASTNode {
   if (value === undefined) {
     return b.identifier("undefined") as any;
@@ -63,6 +72,9 @@ function objectToAst(value: any, seen: Set<any>): ASTNode {
   // forward proxy
   if (value[PROXY_KEY]) {
     return value.$ast;
+  }
+  if (literalNodes.has(value)) {
+    return value;
   }
 
   if (value instanceof RegExp) {

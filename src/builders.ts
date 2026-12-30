@@ -1,7 +1,7 @@
 import type { Proxified } from "./types";
 import * as recast from "recast";
 import { parseExpression } from "./code";
-import { literalToAst } from "./proxy/_utils";
+import { createLiteral, literalToAst } from "./proxy/_utils";
 import { proxifyAwaitExpression } from "./proxy/await-expression";
 import { proxifyBinaryExpression } from "./proxy/binary-expression";
 import { proxifyFunctionCall } from "./proxy/function-call";
@@ -79,7 +79,7 @@ export const builders = {
    * Create a proxified version of a literal value.
    */
   literal(value: any): Proxified {
-    return literalToAst(value);
+    return createLiteral(value);
   },
   /**
    * Parse a raw expression and return a proxified version of it.
