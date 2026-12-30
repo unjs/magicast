@@ -356,6 +356,7 @@ export function printComments(path: any, print: any) {
       (trailing &&
         !(
           n.Statement.check(value) ||
+          value.type === "InterpreterDirective" ||
           comment.type === "Block" ||
           comment.type === "CommentBlock"
         ))

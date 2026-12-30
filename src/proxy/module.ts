@@ -73,10 +73,25 @@ function separateStatements(left: Body, right: Body) {
   if (!last || first?.type !== "ExpressionStatement") {
     return;
   }
-  while (last.type === "LabeledStatement") {
-    last = last.body;
-  }
-  if ("original" in last) {
-    last.original = null;
+  // An unbraced clause may itself end with a reusable expression.
+  while (true) {
+    switch (last.type) {
+      case "IfStatement":
+        last = last.alternate ?? last.consequent;
+        break;
+      case "ForStatement":
+      case "ForInStatement":
+      case "ForOfStatement":
+      case "WhileStatement":
+      case "WithStatement":
+      case "LabeledStatement":
+        last = last.body;
+        break;
+      default:
+        if (last.type !== "BlockStatement" && "original" in last) {
+          last.original = null;
+        }
+        return;
+    }
   }
 }

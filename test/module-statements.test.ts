@@ -90,3 +90,36 @@ it("keeps a trailing directive comment without adding an empty statement", () =>
   expect(ast.directives).toHaveLength(1);
   expect(ast.body.map(node => node.type)).toEqual(["ExpressionStatement"]);
 });
+
+it.each(["$prepend", "$append"] as const)("preserves a comment-only module with %s", (method) => {
+  for (const source of ["// keep", "/* keep */", "#!/usr/bin/env node\n// keep"]) {
+    const mod = parseModule(source);
+    mod[method]("bar()");
+    const code = mod.generate().code;
+    expect(code).toContain(source);
+    const ast = parseModule(code).$ast;
+    if (ast.type !== "Program") {
+      throw new Error("Expected a program");
+    }
+    expect(ast.body.map(node => node.type)).toEqual(["ExpressionStatement"]);
+  }
+});
+
+it("separates expressions from unbraced control statements", () => {
+  for (const source of ["if (a) x = {}", "if (a) b(); else while (c) x = {}"]) {
+    const left = parseModule(source);
+    left.$append("[1].map(f)");
+    const right = parseModule("[1].map(f)");
+    right.$prepend(source);
+    for (const mod of [left, right]) {
+      const ast = parseModule(mod.generate().code).$ast;
+      if (ast.type !== "Program") {
+        throw new Error("Expected a program");
+      }
+      expect(ast.body.map(node => node.type)).toEqual([
+        "IfStatement",
+        "ExpressionStatement",
+      ]);
+    }
+  }
+});

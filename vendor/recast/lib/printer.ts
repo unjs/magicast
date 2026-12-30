@@ -255,6 +255,16 @@ function genericPrintNoParens(path: any, options: any, print: any) {
         }
       }
 
+      // A program containing only comments has no statement to attach them to.
+      if (n.comments) {
+        path.each(function (childPath: any) {
+          const comment = childPath.getValue();
+          if (!comment.leading && !comment.trailing) {
+            parts.push(print(childPath), "\n");
+          }
+        }, "comments");
+      }
+
       // Babel 6
       if (n.directives) {
         path.each(function (childPath: any) {
