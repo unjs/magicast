@@ -246,15 +246,36 @@ function genericPrintNoParens(path: any, options: any, print: any) {
       return path.call(print, "program");
 
     case "Program":
+      if (n.interpreter) {
+        const interpreter = path.call(print, "interpreter");
+        parts.push(interpreter);
+        // The original shebang text can be reused without its line break.
+        if (interpreter.lastPos().column !== 0) {
+          parts.push("\n");
+        }
+      }
+
+      // A program containing only comments has no statement to attach them to.
+      if (n.comments) {
+        path.each(function (childPath: any) {
+          const comment = childPath.getValue();
+          if (!comment.leading && !comment.trailing) {
+            parts.push(print(childPath), "\n");
+          }
+        }, "comments");
+      }
+
       // Babel 6
       if (n.directives) {
         path.each(function (childPath: any) {
-          parts.push(print(childPath), ";\n");
+          // Terminate the directive before printing any trailing comments.
+          const directive = printComments(childPath, (p: any) =>
+            p.getValue().type === "Directive"
+              ? concat([p.call(print, "value"), ";"])
+              : print(p),
+          );
+          parts.push(directive, "\n");
         }, "directives");
-      }
-
-      if (n.interpreter) {
-        parts.push(path.call(print, "interpreter"));
       }
 
       parts.push(
@@ -519,7 +540,7 @@ function genericPrintNoParens(path: any, options: any, print: any) {
       return path.call(print, "id");
 
     case "TSExportAssignment":
-      return concat(["export = ", path.call(print, "expression")]);
+      return concat(["export = ", path.call(print, "expression"), ";"]);
 
     case "ExportDeclaration":
     case "ExportDefaultDeclaration":
@@ -2752,6 +2773,7 @@ function printStatementSequence(path: any, options: any, print: any) {
   const filtered: any[] = [];
   let sawComment = false;
   let sawStatement = false;
+  let skippedLeadingEmpty = false;
 
   path.each(function (stmtPath: any) {
     const stmt = stmtPath.getValue();
@@ -2768,6 +2790,9 @@ function printStatementSequence(path: any, options: any, print: any) {
       stmt.type === "EmptyStatement" &&
       !(stmt.comments && stmt.comments.length > 0)
     ) {
+      if (!sawStatement) {
+        skippedLeadingEmpty = true;
+      }
       return;
     }
 
@@ -2786,12 +2811,21 @@ function printStatementSequence(path: any, options: any, print: any) {
       isString.assert(stmt);
     }
 
+    // Dropping the leading semicolon in ;"use strict" would create a directive.
+    const needsBarrier =
+      skippedLeadingEmpty &&
+      filtered.length === 0 &&
+      stmt.type === "ExpressionStatement" &&
+      typeof stmt.expression.value === "string" &&
+      stmtPath.getParentNode()?.type === "Program";
+
     // We can't hang onto stmtPath outside of this function, because
     // it's just a reference to a mutable FastPath object, so we have
     // to go ahead and print it here.
+    const printed = print(stmtPath);
     filtered.push({
       node: stmt,
-      printed: print(stmtPath),
+      printed: needsBarrier ? concat([";", printed]) : printed,
     });
   });
 
