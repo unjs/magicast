@@ -2773,6 +2773,7 @@ function printStatementSequence(path: any, options: any, print: any) {
   const filtered: any[] = [];
   let sawComment = false;
   let sawStatement = false;
+  let skippedLeadingEmpty = false;
 
   path.each(function (stmtPath: any) {
     const stmt = stmtPath.getValue();
@@ -2789,6 +2790,9 @@ function printStatementSequence(path: any, options: any, print: any) {
       stmt.type === "EmptyStatement" &&
       !(stmt.comments && stmt.comments.length > 0)
     ) {
+      if (!sawStatement) {
+        skippedLeadingEmpty = true;
+      }
       return;
     }
 
@@ -2807,12 +2811,21 @@ function printStatementSequence(path: any, options: any, print: any) {
       isString.assert(stmt);
     }
 
+    // Dropping the leading semicolon in ;"use strict" would create a directive.
+    const needsBarrier =
+      skippedLeadingEmpty &&
+      filtered.length === 0 &&
+      stmt.type === "ExpressionStatement" &&
+      typeof stmt.expression.value === "string" &&
+      stmtPath.getParentNode()?.type === "Program";
+
     // We can't hang onto stmtPath outside of this function, because
     // it's just a reference to a mutable FastPath object, so we have
     // to go ahead and print it here.
+    const printed = print(stmtPath);
     filtered.push({
       node: stmt,
-      printed: print(stmtPath),
+      printed: needsBarrier ? concat([";", printed]) : printed,
     });
   });
 

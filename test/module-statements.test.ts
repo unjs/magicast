@@ -140,3 +140,14 @@ it("preserves the semicolon in an empty control body", () => {
     ]);
   }
 });
+
+it.each(["$prepend", "$append"] as const)("keeps a string expression from becoming a directive with %s", (method) => {
+  const mod = parseModule("");
+  mod[method](";\"use strict\";");
+  const ast = parseModule(mod.generate().code).$ast;
+  if (ast.type !== "Program") {
+    throw new Error("Expected a program");
+  }
+  expect(ast.directives).toHaveLength(0);
+  expect(ast.body.map(node => node.type)).toEqual(["EmptyStatement", "ExpressionStatement"]);
+});
