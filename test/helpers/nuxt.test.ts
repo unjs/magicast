@@ -55,4 +55,33 @@ describe("helpers > nuxt", () => {
       })"
     `);
   });
+
+  it("does not add a module already registered as a tuple", async () => {
+    const mod = parseModule(`export default defineNuxtConfig({
+  modules: [["@vueuse/nuxt", { hello: "world" }]],
+})`);
+    const config = mod.exports.default.$args[0];
+
+    addNuxtModule(mod, "@vueuse/nuxt");
+    expect(config.modules).toHaveLength(1);
+
+    // Options are still merged when the module is already listed
+    addNuxtModule(mod, "@vueuse/nuxt", "vueuse", { foo: "bar" });
+    expect(config.modules).toHaveLength(1);
+    expect(config.vueuse.foo).toBe("bar");
+
+    // A different module is still added, and only once
+    addNuxtModule(mod, "@unocss/nuxt");
+    addNuxtModule(mod, "@unocss/nuxt");
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`
+      "export default defineNuxtConfig({
+        modules: [["@vueuse/nuxt", { hello: "world" }], "@unocss/nuxt"],
+
+        vueuse: {
+          foo: "bar",
+        },
+      });"
+    `);
+  });
 });
