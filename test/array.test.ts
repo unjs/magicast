@@ -258,6 +258,43 @@ describe("array", () => {
     expect(visited).toEqual([1, 3]);
   });
 
+  it("treats only canonical array indexes as elements", async () => {
+    const mod = parseModule<{ default: number[] }>(`export default [1, 2]`);
+    const arr = mod.exports.default;
+
+    for (const key of ["", "01", " 1", "1.0", "-0", "0x1", "1e1", "4294967295"]) {
+      expect((arr as any)[key], `get ${JSON.stringify(key)}`).toBeUndefined();
+      expect(key in arr, `has ${JSON.stringify(key)}`).toBe(false);
+      (arr as any)[key] = 99;
+      expect((arr as any)[key], `get after set ${JSON.stringify(key)}`).toBe(99);
+      expect([...arr]).toEqual([1, 2]);
+      expect(delete (arr as any)[key]).toBe(true);
+      expect(key in arr).toBe(false);
+      expect([...arr]).toEqual([1, 2]);
+    }
+
+    expect(await generate(mod)).toMatchInlineSnapshot(`"export default [1, 2];"`);
+
+    for (const key of ["", "01", " 1", "1.0", "-0", "0x1", "1e1", "4294967295"]) {
+      delete (arr as any)[key];
+    }
+    expect(await generate(mod)).toMatchInlineSnapshot(`"export default [1, 2];"`);
+
+    expect(arr[0]).toBe(1);
+    expect(arr[1]).toBe(2);
+    expect("0" in arr).toBe(true);
+    expect("1" in arr).toBe(true);
+    arr[0] = 10;
+    arr["1"] = 20;
+    expect(arr[0]).toBe(10);
+    expect(arr[1]).toBe(20);
+    delete (arr as any)["1"];
+    expect(arr[1]).toBeUndefined();
+    expect(await generate(mod)).toMatchInlineSnapshot(
+      `"export default [10, undefined];"`,
+    );
+  });
+
   it("applies changes to length", async () => {
     const mod = parseModule<{ default: number[] }>(`export default [1, 2, 3]`);
 

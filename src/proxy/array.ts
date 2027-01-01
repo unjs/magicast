@@ -1,6 +1,6 @@
 import type { ASTNode } from "../types";
 import type { ProxifiedArray, ProxifiedModule } from "./types";
-import { literalToAst, makeProxyUtils } from "./_utils";
+import { getArrayIndex, literalToAst, makeProxyUtils } from "./_utils";
 import { proxify } from "./proxify";
 
 export function proxifyArrayElements<T extends any[]>(
@@ -190,8 +190,8 @@ export function proxifyArrayElements<T extends any[]>(
       if (typeof key === "symbol") {
         return Reflect.get(target, key, receiver);
       }
-      const index = +key;
-      if (!Number.isNaN(index)) {
+      const index = getArrayIndex(key);
+      if (index !== undefined) {
         const prop = elements[index];
         if (prop) {
           return proxify(prop, mod);
@@ -211,8 +211,8 @@ export function proxifyArrayElements<T extends any[]>(
         }
         return true;
       }
-      const index = +key;
-      if (!Number.isNaN(index)) {
+      const index = getArrayIndex(key);
+      if (index !== undefined) {
         elements[index] = literalToAst(value);
         return true;
       }
@@ -222,8 +222,8 @@ export function proxifyArrayElements<T extends any[]>(
       if (typeof key === "symbol") {
         return Reflect.deleteProperty(target, key);
       }
-      const index = +key;
-      if (!Number.isNaN(index)) {
+      const index = getArrayIndex(key);
+      if (index !== undefined) {
         elements[index] = literalToAst(undefined);
         return true;
       }
@@ -233,8 +233,8 @@ export function proxifyArrayElements<T extends any[]>(
     // index that is not reported here
     has(target, key) {
       if (typeof key === "string") {
-        const index = +key;
-        if (Number.isInteger(index) && index >= 0 && String(index) === key) {
+        const index = getArrayIndex(key);
+        if (index !== undefined) {
           return elements[index] != null;
         }
       }
@@ -268,8 +268,8 @@ export function proxifyArrayElements<T extends any[]>(
         return Reflect.getOwnPropertyDescriptor(target, key);
       }
 
-      const index = +key;
-      if (!Number.isNaN(index) && index < elements.length && elements[index] != null) {
+      const index = getArrayIndex(key);
+      if (index !== undefined && index < elements.length && elements[index] != null) {
         return {
           value: proxify(elements[index], mod),
           writable: true,
