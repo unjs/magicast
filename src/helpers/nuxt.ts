@@ -11,7 +11,7 @@ export function addNuxtModule(
   const config = getDefaultExportOptions(magicast);
 
   config.modules ||= [];
-  if (!config.modules.includes(name)) {
+  if (!config.modules.some((item: any) => isModuleEntry(item, name))) {
     config.modules.push(name);
   }
 
@@ -19,4 +19,15 @@ export function addNuxtModule(
     config[optionsKey] ||= {};
     deepMergeObject(config[optionsKey], options);
   }
+}
+
+/**
+ * Match both forms of a Nuxt module entry: `"name"` and `["name", options]`.
+ */
+function isModuleEntry(item: any, name: string): boolean {
+  if (Array.isArray(item)) {
+    // Read the AST directly, as proxifying an unsupported expression throws
+    return (item as any).$ast.elements[0]?.value === name;
+  }
+  return item === name;
 }
