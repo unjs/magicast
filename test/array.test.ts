@@ -261,21 +261,40 @@ describe("array", () => {
   it("treats only canonical array indexes as elements", async () => {
     const mod = parseModule<{ default: number[] }>(`export default [1, 2]`);
     const arr = mod.exports.default;
+    const nonIndexes = [
+      "",
+      "01",
+      " 1",
+      "1.0",
+      "-0",
+      "0x1",
+      "1e1",
+      "4294967295",
+    ];
 
-    for (const key of ["", "01", " 1", "1.0", "-0", "0x1", "1e1", "4294967295"]) {
+    for (const key of nonIndexes) {
       expect((arr as any)[key], `get ${JSON.stringify(key)}`).toBeUndefined();
       expect(key in arr, `has ${JSON.stringify(key)}`).toBe(false);
       (arr as any)[key] = 99;
       expect((arr as any)[key], `get after set ${JSON.stringify(key)}`).toBe(99);
+      expect(Object.keys(arr)).toEqual(["0", "1", key]);
+      expect({ ...arr }).toEqual({ 0: 1, 1: 2, [key]: 99 });
       expect([...arr]).toEqual([1, 2]);
       expect(delete (arr as any)[key]).toBe(true);
       expect(key in arr).toBe(false);
       expect([...arr]).toEqual([1, 2]);
     }
 
+    const symbol = Symbol("ordinary property");
+    Reflect.set(arr, symbol, 99);
+    expect(Reflect.ownKeys(arr)).toContain(symbol);
+    expect(Reflect.get({ ...arr }, symbol)).toBe(99);
+    Reflect.deleteProperty(arr, symbol);
+    expect(Reflect.ownKeys(arr)).not.toContain(symbol);
+
     expect(await generate(mod)).toMatchInlineSnapshot(`"export default [1, 2];"`);
 
-    for (const key of ["", "01", " 1", "1.0", "-0", "0x1", "1e1", "4294967295"]) {
+    for (const key of nonIndexes) {
       delete (arr as any)[key];
     }
     expect(await generate(mod)).toMatchInlineSnapshot(`"export default [1, 2];"`);

@@ -240,10 +240,13 @@ export function proxifyArrayElements<T extends any[]>(
       }
       return key in utils || Reflect.has(target, key);
     },
-    ownKeys() {
+    ownKeys(target) {
       return [
-        "length",
-        ...elements.map((_, i) => i.toString()),
+        ...new Set([
+          "length",
+          ...elements.map((_, i) => i.toString()),
+          ...Reflect.ownKeys(target),
+        ]),
       ];
     },
     getOwnPropertyDescriptor(target, key) {
