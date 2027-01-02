@@ -27,6 +27,22 @@ export function isValidPropName(name: string) {
   return /^[$A-Z_][\w$]*$/i.test(name);
 }
 
+export function getArrayIndex(key: string | symbol): number | undefined {
+  if (typeof key !== "string") {
+    return undefined;
+  }
+  const index = Number(key);
+  if (
+    Number.isInteger(index)
+    && index >= 0
+    && index < 4294967295
+    && String(index) === key
+  ) {
+    return index;
+  }
+  return undefined;
+}
+
 const PROXY_KEY = "__magicast_proxy";
 
 export function literalToAst(value: any, seen = new Set()): ASTNode {
